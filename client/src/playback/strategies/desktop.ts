@@ -1,6 +1,7 @@
 import type { PlaybackStrategy, PlaybackState } from '../types';
 import type { Track } from '../../../../shared/schema';
 import { createPlaybackStateRef } from './base';
+import { restoreMuteIntent } from '../muteIntent';
 
 /**
  * Playback strategy for desktop browsers (Chrome, Firefox, Edge).
@@ -69,15 +70,17 @@ export class DesktopStrategy implements PlaybackStrategy {
     this._state.current.isPlayPending = true;
 
     audio.src = track.audioUrl;
-    const wasMuted = audio.muted;
     audio.muted = true;
 
     try {
       await audio.play();
-      audio.muted = wasMuted;
     } catch {
-      audio.muted = wasMuted;
+      // Muted play failed — the restore below still applies the intent.
     } finally {
+      // Restore the USER'S mute intent, never a value captured from
+      // `audio.muted` (which may read the temporary mute of an overlapping
+      // muted-play sequence and re-mute a playing element).
+      restoreMuteIntent(audio);
       this._isPlayPending = false;
       this._state.current.isPlayPending = false;
     }

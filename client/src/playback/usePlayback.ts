@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, useMemo, useCallback } from "react";
 import { getPlatform } from "./platform";
+import { getMuteIntent } from "./muteIntent";
 import { DesktopStrategy } from "./strategies/desktop";
 import { iOSStrategy } from "./strategies/ios";
 import { AndroidStrategy } from "./strategies/android";
@@ -64,13 +65,16 @@ export function usePlayback(
     const handleWaiting = () => setIsBuffering(true);
     const handlePlaying = () => {
       setIsBuffering(false);
-      // Safety net: nonGesturePlay mutes before calling play() to bypass
-      // autoplay policy, then unmutes after the promise resolves. If play()
-      // hangs (Android Chrome bug, slow network), the promise never resolves
-      // and audio stays silently muted indefinitely. Unmuting on the `playing`
-      // event guarantees the audio is never silently muted when it actually starts.
-      if (audio.muted) {
-        audio.muted = false;
+      // Safety net: nonGesturePlay / safePlay mute before calling play() to
+      // bypass autoplay policy, then restore the mute intent when their
+      // promise settles. If a sequence's final re-mute lands after this event
+      // (or its play() hangs and never settles), the element would play while
+      // muted — UI shows "playing", no sound. Syncing to the stored INTENT
+      // here guarantees audible playback without ever unmuting against the
+      // user's actual mute choice.
+      const intent = getMuteIntent(audio);
+      if (audio.muted !== intent) {
+        audio.muted = intent;
       }
     };
     const handlePause = () => setIsBuffering(false);

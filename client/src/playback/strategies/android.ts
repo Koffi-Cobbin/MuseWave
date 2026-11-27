@@ -1,5 +1,6 @@
 import { HANG_TIMEOUT_MS, type PlaybackState, type PlaybackStrategy } from '../types';
 import { createPlaybackStateRef } from './base';
+import { restoreMuteIntent } from '../muteIntent';
 import type { Track } from '../../../../shared/schema';
 
 /**
@@ -72,14 +73,13 @@ export class AndroidStrategy implements PlaybackStrategy {
       await audio.play();
     } catch {
       // Gesture play rejected — fall back to muted play
-      const wasMuted = audio.muted;
       audio.muted = true;
 
       try {
         await audio.play();
-        audio.muted = wasMuted;
+        restoreMuteIntent(audio);
       } catch {
-        audio.muted = wasMuted;
+        restoreMuteIntent(audio);
 
         // Final fallback: wait for canplay, then muted play
         await new Promise<void>((resolve) => {
@@ -87,10 +87,13 @@ export class AndroidStrategy implements PlaybackStrategy {
             audio.muted = true;
             audio.play()
               .then(() => {
-                audio.muted = wasMuted;
+                restoreMuteIntent(audio);
                 resolve();
               })
-              .catch(() => resolve());
+              .catch(() => {
+                restoreMuteIntent(audio);
+                resolve();
+              });
           };
           audio.addEventListener('canplay', onCanPlay, { once: true });
         });
@@ -127,7 +130,6 @@ export class AndroidStrategy implements PlaybackStrategy {
 
     audio.src = track.audioUrl;
 
-    const wasMuted = audio.muted;
     audio.muted = true;
 
     const playPromise = audio.play();
@@ -141,12 +143,12 @@ export class AndroidStrategy implements PlaybackStrategy {
           audio.muted = true;
           audio.play()
             .then(() => {
-              audio.muted = wasMuted;
+              restoreMuteIntent(audio);
               this._isPlayPending = false;
               this._state.current.isPlayPending = false;
             })
             .catch(() => {
-              audio.muted = wasMuted;
+              restoreMuteIntent(audio);
               this._isPlayPending = false;
               this._state.current.isPlayPending = false;
             });
@@ -159,11 +161,11 @@ export class AndroidStrategy implements PlaybackStrategy {
         await playPromise;
         clearTimeout(timer);
         this._hangTimer = null;
-        audio.muted = wasMuted;
+        restoreMuteIntent(audio);
       } catch {
         clearTimeout(timer);
         this._hangTimer = null;
-        audio.muted = wasMuted;
+        restoreMuteIntent(audio);
 
         // Fall back to canplay-based play
         await new Promise<void>((resolve) => {
@@ -171,14 +173,20 @@ export class AndroidStrategy implements PlaybackStrategy {
             audio.muted = true;
             audio.play()
               .then(() => {
-                audio.muted = wasMuted;
+                restoreMuteIntent(audio);
                 resolve();
               })
-              .catch(() => resolve());
+              .catch(() => {
+                restoreMuteIntent(audio);
+                resolve();
+              });
           };
           audio.addEventListener('canplay', onCanPlay, { once: true });
         });
       }
+    } else {
+      // play() returned no promise — nothing will settle, restore intent now.
+      restoreMuteIntent(audio);
     }
 
     this._isPlayPending = false;

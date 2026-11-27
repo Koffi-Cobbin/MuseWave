@@ -28,6 +28,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { PlayScreen } from "@/components/PlayScreen";
 import { QueueSheet } from "@/components/QueueSheet";
 import { usePlayback } from "@/playback/usePlayback";
+import { restoreMuteIntent } from "@/playback/muteIntent";
 import { useMediaSession } from "@/hooks/useMediaSession";
 import type { Track } from "../../../shared/schema";
 
@@ -316,16 +317,21 @@ function PlayerBar() {
   // This must NOT be used from inside a user-gesture handler (togglePlay,
   // keyboard shortcuts) — those call audio.play() directly, which is correct.
   const safePlay = useCallback((audio: HTMLAudioElement): Promise<void> => {
-    const wasMuted = audio.muted;
+    // Mute for the duration of the non-gesture play(), then restore the
+    // user's mute INTENT (from muteIntent.ts) — never `audio.muted` read
+    // now, which can capture another sequence's temporary mute (e.g.
+    // nonGesturePlay of an auto-advance) and re-mute a playing element.
     audio.muted = true;
     return audio.play()
-      .then(() => { audio.muted = wasMuted; })
+      .then(() => { restoreMuteIntent(audio); })
       .catch(() => {
-        audio.muted = wasMuted;
+        restoreMuteIntent(audio);
         return new Promise<void>((resolve) => {
           const onCanPlay = () => {
             audio.muted = true;
-            audio.play().then(() => { audio.muted = wasMuted; resolve(); }).catch(() => resolve());
+            audio.play()
+              .then(() => { restoreMuteIntent(audio); resolve(); })
+              .catch(() => { restoreMuteIntent(audio); resolve(); });
           };
           audio.addEventListener("canplay", onCanPlay, { once: true });
         });
@@ -350,9 +356,10 @@ function PlayerBar() {
         audio.currentTime = 0;
         // Muted play works outside gesture context on all platforms,
         // avoiding the Android Chrome hang bug with audio.load().
-        const wasMuted = audio.muted;
         audio.muted = true;
-        audio.play().then(() => { audio.muted = wasMuted; }).catch(() => { audio.muted = wasMuted; });
+        audio.play()
+          .then(() => { restoreMuteIntent(audio); })
+          .catch(() => { restoreMuteIntent(audio); });
       } else {
         // ── Gapless transition ──────────────────────────────────────────
         // If the next track is already buffered in the preload element,
