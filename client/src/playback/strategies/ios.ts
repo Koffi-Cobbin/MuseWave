@@ -1,6 +1,7 @@
 import type { PlaybackStrategy, PlaybackState } from '../types';
 import type { Track } from '../../../../shared/schema';
 import { createPlaybackStateRef } from './base';
+import { restoreMuteIntent } from '../muteIntent';
 
 /**
  * Playback strategy for iOS Safari (iPhone/iPad).
@@ -49,14 +50,13 @@ export class iOSStrategy implements PlaybackStrategy {
       await audio.play();
     } catch {
       // Gesture play rejected — fall back to muted play
-      const wasMuted = audio.muted;
       audio.muted = true;
       try {
         await audio.play();
-        audio.muted = wasMuted;
       } catch {
-        audio.muted = wasMuted;
+        // Muted retry also rejected — restore intent below
       }
+      restoreMuteIntent(audio);
     } finally {
       this._isPlayPending = false;
       this._state.current = { isPlayPending: false, lastTrackId: track.id };
@@ -82,22 +82,21 @@ export class iOSStrategy implements PlaybackStrategy {
     this._state.current = { isPlayPending: true, lastTrackId: track.id };
 
     audio.src = track.audioUrl;
-    const wasMuted = audio.muted;
     audio.muted = true;
 
     try {
       await audio.play();
-      audio.muted = wasMuted;
+      restoreMuteIntent(audio);
     } catch {
-      audio.muted = wasMuted;
+      restoreMuteIntent(audio);
 
       // Fallback: wait for canplay then retry with muted play (Bug B fix)
       await new Promise<void>((resolve) => {
         const onCanPlay = () => {
           audio.muted = true;
           audio.play()
-            .then(() => { audio.muted = wasMuted; resolve(); })
-            .catch(() => resolve());
+            .then(() => { restoreMuteIntent(audio); resolve(); })
+            .catch(() => { restoreMuteIntent(audio); resolve(); });
         };
         audio.addEventListener('canplay', onCanPlay, { once: true });
       });
