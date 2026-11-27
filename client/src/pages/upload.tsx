@@ -770,6 +770,7 @@ export default function Upload() {
       ];
       formData.append("tags", JSON.stringify(Array.from(new Set(tagParts))));
 
+
       formData.append("audio_file", draft.audioFile);
       formData.append("audio_file_size", draft.audioFile.size.toString());
       formData.append("audio_duration", Math.round(audioDuration).toString());
