@@ -29,6 +29,7 @@ import {
   reorderTracks,
   type TrackMeta,
 } from "@/lib/offlineStorage";
+import { releaseBlobUrl, releaseAllBlobUrls } from "@/lib/blobUrlCache";
 
 // ─── Public Interface ───────────────────────────────────────────────────────
 
@@ -253,6 +254,9 @@ export function OfflineProvider({ children }: { children: ReactNode }) {
   const removeDownload = useCallback(
     async (trackId: string) => {
       await removeFromStorage(trackId);
+      // Invalidate the cached blob URL only now that the track is gone —
+      // revoking earlier could kill an in-flight playback fetch.
+      releaseBlobUrl(trackId);
       setDownloadedIds((prev) => {
         const next = new Set(prev);
         next.delete(trackId);
@@ -268,6 +272,7 @@ export function OfflineProvider({ children }: { children: ReactNode }) {
 
   const clearAllDownloads = useCallback(async () => {
     await clearAllFromStorage();
+    releaseAllBlobUrls();
     setDownloads([]);
     setDownloadedIds(new Set());
     setDownloadProgress({});
