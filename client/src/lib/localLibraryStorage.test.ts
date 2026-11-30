@@ -260,6 +260,9 @@ describe("local playlists", () => {
       name: "First",
       description: "One",
     });
+    // Timestamps have millisecond precision; ensure the second playlist is
+    // strictly newer so the "most recently updated first" sort is stable.
+    await new Promise((resolve) => setTimeout(resolve, 2));
     const second = await createLocalPlaylist({ name: "Second" });
 
     expect(first.id.startsWith("localpl_")).toBe(true);

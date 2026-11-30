@@ -236,15 +236,40 @@ export async function updateLocalTrackPublish(
   return next;
 }
 
-/** Update the display order to match `trackIds`. Unknown IDs are ignored. */
+/**
+ * Update the display order to match `trackIds`. Unknown IDs are ignored and
+ * tracks not listed are appended in their previous order. Every track is
+ * re-indexed so two rows can never share an `order` value.
+ */
 export async function reorderLocalTracks(trackIds: string[]): Promise<void> {
   const db = await getDb();
-  const records = await Promise.all(
-    trackIds.map((id) => db.get("local_tracks", id)),
-  );
+  const all = await db.getAll("local_tracks");
+  const byId = new Map(all.map((track) => [track.id, track]));
+  const seen = new Set<string>();
+  const ordered: LocalTrackRecord[] = [];
+
+  for (const id of trackIds) {
+    const record = byId.get(id);
+    if (record && !seen.has(id)) {
+      ordered.push(record);
+      seen.add(id);
+    }
+  }
+
+  const remaining = all
+    .filter((track) => !seen.has(track.id))
+    .sort((a, b) => {
+      const orderA = a.order ?? 0;
+      const orderB = b.order ?? 0;
+      return orderA !== orderB
+        ? orderA - orderB
+        : a.addedAt.localeCompare(b.addedAt);
+    });
+  ordered.push(...remaining);
+
   const tx = db.transaction("local_tracks", "readwrite");
-  records.forEach((record, index) => {
-    if (record) tx.store.put({ ...record, order: index });
+  ordered.forEach((record, index) => {
+    tx.store.put({ ...record, order: index });
   });
   await tx.done;
 }

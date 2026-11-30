@@ -15,5 +15,8 @@ export default defineConfig({
   test: {
     environment: "node",
     include: ["client/src/**/*.test.ts"],
+    // fake-indexeddb keeps a process-global database; running files in
+    // parallel lets one file's reset wipe another file's fixtures.
+    fileParallelism: false,
   },
 });
