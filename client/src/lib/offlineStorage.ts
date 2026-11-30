@@ -11,73 +11,21 @@
  * call lazily opens (or creates) the database.
  */
 
-import { openDB, type DBSchema, type IDBPDatabase } from "idb";
 import type { Track } from "@shared/schema";
+import {
+  closeDb,
+  getDb,
+  type DownloadMeta,
+  type StoredTrack,
+} from "./offlineDb";
 
 // ─── Schema Types ───────────────────────────────────────────────────────────
-
-/** Raw value stored in the `tracks` object store. */
-interface StoredTrack {
-  id: string;
-  track: Track;
-  blob: Blob;
-  coverBlob: Blob | null;
-  savedAt: string;
-  audioUrl: string;
-  /** User-defined display order (0-based). Legacy entries default to savedAt order. */
-  order: number;
-}
-
-/** Value stored in the `downloads_meta` object store. */
-interface DownloadMeta {
-  trackId: string;
-  status: "downloading" | "complete" | "failed";
-  progress: number;
-  startedAt: string;
-  fileSize: number;
-}
-
-interface OfflineDBSchema extends DBSchema {
-  tracks: {
-    key: string;
-    value: StoredTrack;
-  };
-  downloads_meta: {
-    key: string;
-    value: DownloadMeta;
-  };
-}
 
 /** Track metadata without the large audio blob — used for list views. */
 export type TrackMeta = Omit<StoredTrack, "blob">;
 
 /** Public shape of a download-meta entry (mutable fields). */
 export type DownloadProgress = Pick<DownloadMeta, "status" | "progress" | "fileSize">;
-
-// ─── Constants ──────────────────────────────────────────────────────────────
-
-const DB_NAME = "museWaveOffline";
-const DB_VERSION = 1;
-
-// ─── Database Singleton ─────────────────────────────────────────────────────
-
-let dbPromise: Promise<IDBPDatabase<OfflineDBSchema>> | null = null;
-
-async function getDb(): Promise<IDBPDatabase<OfflineDBSchema>> {
-  if (!dbPromise) {
-    dbPromise = openDB<OfflineDBSchema>(DB_NAME, DB_VERSION, {
-      upgrade(db) {
-        if (!db.objectStoreNames.contains("tracks")) {
-          db.createObjectStore("tracks", { keyPath: "id" });
-        }
-        if (!db.objectStoreNames.contains("downloads_meta")) {
-          db.createObjectStore("downloads_meta", { keyPath: "trackId" });
-        }
-      },
-    });
-  }
-  return dbPromise;
-}
 
 /** Auto-assign the next order value by finding the max existing order. */
 async function nextOrder(): Promise<number> {
@@ -297,12 +245,13 @@ export async function requestPersistentStorage(): Promise<boolean> {
 // ─── Bulk Operations ────────────────────────────────────────────────────────
 
 /**
- * Wipe all offline data (tracks + download meta). Resets the DB connection
- * so a future `openDB` call can run an `upgrade` if the schema changes.
+ * Wipe downloaded tracks + download metadata. Local imports and local
+ * playlists are intentionally left untouched (use `clearAllLocal` for those).
+ * The connection is closed so a later call reopens the current schema.
  */
 export async function clearAll(): Promise<void> {
   const db = await getDb();
   await db.clear("tracks");
   await db.clear("downloads_meta");
-  dbPromise = null;
+  await closeDb();
 }
