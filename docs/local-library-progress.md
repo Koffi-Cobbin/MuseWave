@@ -258,7 +258,7 @@ npm run build   → client + server build succeeded
 
 ### Player-bar clearance
 
-The desktop player bar publishes its measured height as `--player-bar-height`. The local library, local playlist detail, and downloads pages use `calc(var(--player-bar-height) + 4rem)` for desktop bottom padding, so the final row clears the bar even when the offline banner increases its height. The service worker cache was bumped to `musewave-v4` to purge stale app-shell CSS after UI changes.
+The desktop player bar publishes its measured height as `--player-bar-height`. The local library, local playlist detail, and downloads pages use `calc(var(--player-bar-height) + 4rem)` for desktop bottom padding, so the final row clears the bar even when the offline banner increases its height. The mobile bottom nav similarly publishes its real height (minus safe-area padding) as `--bottom-nav-h`; the mobile player bar and minimized pill use it so they sit directly above the nav on small screens instead of under it. The service worker cache was bumped to `musewave-v4` to purge stale app-shell CSS after UI changes.
 
 ### Manual smoke checks
 

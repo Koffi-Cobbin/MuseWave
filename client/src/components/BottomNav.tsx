@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useLocation, Link } from "wouter";
 import { Home as HomeIcon, Compass, UploadCloud, Download, WifiOff, User as UserIcon, LogOut, Music, LayoutDashboard, Headphones, Disc3, Library } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
@@ -157,6 +157,39 @@ export default function BottomNav() {
   const { downloads, isOnline } = useOffline();
   const [accountOpen, setAccountOpen] = useState(false);
   const [loginOpen, setLoginOpen] = useState(false);
+  const navRef = useRef<HTMLElement | null>(null);
+
+  // Keep the shared nav-height variable in sync with the real rendered height.
+  // The old hard-coded 70px was smaller than the actual 80px bar, which let the
+  // player bar slide underneath it. Subtracting the safe-area padding keeps the
+  // existing `+ env(safe-area-inset-bottom)` placement in PlayerBar correct.
+  useEffect(() => {
+    const nav = navRef.current;
+    if (!nav) return;
+
+    const root = document.documentElement;
+    const syncHeight = () => {
+      const height = nav.getBoundingClientRect().height;
+      const safeArea = parseFloat(getComputedStyle(nav).paddingBottom) || 0;
+      root.style.setProperty(
+        "--bottom-nav-h",
+        `${Math.max(0, height - safeArea)}px`,
+      );
+    };
+
+    syncHeight();
+    const observer =
+      typeof ResizeObserver === "undefined"
+        ? null
+        : new ResizeObserver(syncHeight);
+    observer?.observe(nav);
+    window.addEventListener("resize", syncHeight);
+
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener("resize", syncHeight);
+    };
+  }, []);
 
   const items = [
     { href: "/", label: "Home", icon: HomeIcon, testId: "link-nav-home" },
@@ -176,6 +209,7 @@ export default function BottomNav() {
       <LoginModal open={loginOpen} onClose={() => setLoginOpen(false)} />
 
       <nav
+        ref={navRef}
         className="fixed bottom-0 left-0 right-0 z-40 lg:hidden"
         style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
       >

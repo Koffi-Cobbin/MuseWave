@@ -63,8 +63,8 @@
 }
 
 :root {
-  /* FIXED: Increased bottom nav height for larger touch targets */
-  --bottom-nav-h: 70px;
+  /* Actual rendered bottom-nav height (excludes safe-area padding). */
+  --bottom-nav-h: 80px;
   --button-outline: rgba(255, 255, 255, 0.12);
   --badge-outline: rgba(255, 255, 255, 0.08);
   --opaque-button-border-intensity: 9;
