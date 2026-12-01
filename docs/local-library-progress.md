@@ -1,7 +1,7 @@
 # Local Library — Implementation Progress
 
 **Plan**: [`docs/local-library-plan.md`](./local-library-plan.md)
-**Updated**: 2026-11-30
+**Updated**: 2026-12-01
 
 ---
 
@@ -133,3 +133,77 @@ npm run check   → no errors in new/changed files
 - Phase 3 should render `ImportButton` + `ImportDropZone` inside the `/library` page and use `ImportProgressList` with `useLocalImport`.
 - `useLocalImport`'s `onComplete` callback can refresh the library list after a batch.
 - The import pipeline stores the original `File` as the blob; playback must go through `resolvePlayableBlob` (Phase 3).
+
+---
+
+## Phase 3 — Library UI + playback ✅
+
+**Goal**: Ship the `/library` experience, make imported tracks play through the existing queue/player, and prevent local IDs from reaching server-only APIs.
+
+### Deliverables
+
+| File | Action |
+|---|---|
+| `client/src/pages/library.tsx` | **Created** — `/library` tabs, import zone, storage bar, search/sort, track rows, read-only playlist cards |
+| `client/src/contexts/local-library-context.tsx` | **Created** — app-wide tracks/playlists/storage/import state plus edit/delete/reorder actions |
+| `client/src/lib/localTrackAdapter.ts` | **Created** — `toPlayerTrack` + display-only artist slug helper |
+| `client/src/lib/localTrackAdapter.test.ts` | **Created** — adapter shape/defaults and slug tests (4 tests) |
+| `client/src/hooks/useTrackCover.ts` | **Created** — local cover → downloaded cover → network `coverUrl` |
+| `client/src/components/library/LocalTrackRow.tsx` | **Created** — cover, metadata, duration/size, active indicator, actions |
+| `client/src/components/library/LocalTrackActionsMenu.tsx` | **Created** — play next, queue, edit, delete |
+| `client/src/components/library/EditLocalTrackDialog.tsx` | **Created** — title/artist/album/genre/year editing |
+| `client/src/components/PlayerBar.tsx` | **Edited** — local-aware offline skip, resolved cover, Media Session cover, action guards, local playback URL |
+| `client/src/components/PlayScreen.tsx` | **Edited** — resolved cover, local artist/action guards, local-only info panel |
+| `client/src/components/QueueSheet.tsx` | **Edited** — per-row resolved covers |
+| `client/src/components/playlists/TrackActionsMenu.tsx` | **Edited** — local branch hides server actions; handlers defensive |
+| `client/src/hooks/useOfflineAudio.ts` | **Edited** — resolves local imports and downloads through `resolvePlayableBlob` |
+| `client/src/hooks/useMediaSession.ts` | **Edited** — accepts the resolved cover URL, including blob URLs |
+| `client/src/App.tsx` | **Edited** — `LocalLibraryProvider` + `/library` route |
+| `client/src/components/SidebarNav.tsx` / `BottomNav.tsx` | **Edited** — Library navigation entries |
+| `client/src/pages/downloads.tsx` | **Edited** — Local Library cross-link |
+| `client/src/lib/utils.ts` | **Edited** — `formatBytes` |
+| `shared/schema.ts` | **Edited** — optional `Track.isLocal` flag |
+
+### Behavior
+
+1. `/library` lists imported tracks with cover, title, artist, album, duration, and file size.
+2. Search covers title/artist/album/genre; sorting supports custom order, title, artist, recent, and duration.
+3. Import progress is owned by `LocalLibraryProvider`, so it survives route changes.
+4. Tracks play through the existing queue, next/prev, repeat, gapless preload, and Media Session paths.
+5. Editing updates IndexedDB and the list; deleting removes the track, its playlist references, and its cached blob URL.
+6. Local tracks show only local-safe actions. Like, share, downloads, artist pages, play recording, and server playlist actions are hidden or guarded.
+7. Local playlists are visible read-only with Play; full CRUD remains Phase 4.
+
+### Key decisions
+
+- **Local tracks are adapted once** through `toPlayerTrack`; the player still receives the shared `Track` shape.
+- **`isLocal` is explicit** on `Track`, while the `local_` prefix remains the synchronous API guard.
+- **Playback waits for the blob for local tracks.** Strategies must never receive the `local://<id>` sentinel because it is not fetchable; `PlayerBar` passes the resolved blob URL when starting a local track.
+- **Covers use blob URLs only in memory.** `useTrackCover` revokes them on unmount and never writes them to `localStorage`.
+- **Server-only actions are hidden, not merely disabled**, so local tracks cannot accidentally trigger API calls with `local_*` IDs.
+- **Deleting a local track releases its cached audio URL** so source changes cannot keep a revoked blob alive.
+
+### Verification
+
+```
+npm test        → 40 passed (17 storage + 19 import/metadata + 4 adapter)
+npm run check   → no errors in new/changed files
+npm run build   → client + server build succeeded
+```
+
+`npm run check` still reports only the pre-existing errors in `artist.tsx`, `dashboard.tsx`, and `verify-email.tsx`.
+
+### Manual smoke checks to repeat
+
+- Import one tagged MP3 and one untagged file; confirm cover fallback and filename metadata.
+- Play a local track online, then go offline and confirm playback, next/prev, and queue behavior.
+- Reload with a local track active; confirm the blob path resolves and media controls still work.
+- Edit an active local track and confirm the library row updates.
+- Delete an active local track and confirm the player skips to the next playable item.
+- Confirm the Downloads page "Clear all" does not remove local imports.
+
+### Notes for next phases
+
+- Phase 4 can build local playlist CRUD on top of `getAllLocalPlaylists` + the existing storage helpers.
+- The `LocalLibraryProvider` already owns `playlists` and `reorderTracks`, so playlist UI can reuse its refresh cycle.
+- Phase 5 should add a push dialog and use `updateLocalTrackPublish` after a successful upload.

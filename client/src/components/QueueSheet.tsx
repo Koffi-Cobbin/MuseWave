@@ -18,6 +18,7 @@ import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { cn } from "@/lib/utils";
 import { usePlayer } from "@/contexts/player-context";
+import { useTrackCover } from "@/hooks/useTrackCover";
 import type { Track } from "../../../shared/schema";
 
 interface QueueSheetProps {
@@ -46,6 +47,8 @@ function QueueTrackRow({
   isFirst: boolean;
   isLast: boolean;
 }) {
+  const coverUrl = useTrackCover(track);
+
   return (
     <div
       className={cn(
@@ -81,12 +84,12 @@ function QueueTrackRow({
         onClick={onPlay}
         className={cn(
           "relative h-10 w-10 shrink-0 overflow-hidden rounded-xl border border-white/10",
-          !track.coverUrl && "bg-gradient-to-br",
-          track.coverUrl ? "" : track.coverGradient || "from-emerald-500/40 to-fuchsia-500/30",
+          !coverUrl && "bg-gradient-to-br",
+          coverUrl ? "" : track.coverGradient || "from-emerald-500/40 to-fuchsia-500/30",
         )}
       >
-        {track.coverUrl && (
-          <img src={track.coverUrl} alt="" className="h-full w-full object-cover" />
+        {coverUrl && (
+          <img src={coverUrl} alt="" className="h-full w-full object-cover" />
         )}
         {isCurrent && (
           <div className="absolute inset-0 flex items-center justify-center bg-black/40">

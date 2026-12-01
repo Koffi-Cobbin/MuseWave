@@ -113,6 +113,8 @@ export const trackSchema = z.object({
   published: z.boolean().default(false),
   publishedAt: z.string().optional(),
   visibility: z.enum(["public", "private"]).default("public"),
+  /** True for tracks imported into the browser-local library. */
+  isLocal: z.boolean().optional(),
   createdAt: z.string(),
   updatedAt: z.string(),
 });

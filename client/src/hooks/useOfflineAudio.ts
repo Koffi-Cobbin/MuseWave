@@ -34,7 +34,10 @@
 
 import { useState, useEffect } from "react";
 import type { Track } from "@shared/schema";
-import { getTrackBlob } from "@/lib/offlineStorage";
+import {
+  isLocalTrack,
+  resolvePlayableBlob,
+} from "@/lib/localLibraryStorage";
 import { getBlobUrl } from "@/lib/blobUrlCache";
 
 interface BlobState {
@@ -56,7 +59,7 @@ export function useOfflineAudio(track: Track | null): string | undefined {
 
     let cancelled = false;
 
-    getTrackBlob(track.id).then((blob) => {
+    resolvePlayableBlob(track.id).then((blob) => {
       if (cancelled || !blob) return;
       setBlobState({ trackId: track.id, url: getBlobUrl(track.id, blob) });
     });
@@ -72,5 +75,11 @@ export function useOfflineAudio(track: Track | null): string | undefined {
   const blobUrl =
     blobState && blobState.trackId === track?.id ? blobState.url : undefined;
 
-  return blobUrl ?? track?.audioUrl;
+  if (blobUrl) return blobUrl;
+
+  // A local track with no blob has been deleted (or its IndexedDB write was
+  // evicted). Never return the `local://` sentinel — it is not fetchable.
+  if (track && isLocalTrack(track)) return undefined;
+
+  return track?.audioUrl;
 }

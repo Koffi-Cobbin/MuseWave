@@ -43,6 +43,7 @@ import {
 import { API_ENDPOINTS, downloadTrack } from "@/lib/apiConfig";
 import { apiRequestJson } from "@/lib/queryClient";
 import { useOffline } from "@/contexts/offline-context";
+import { isLocalTrack } from "@/lib/localLibraryStorage";
 import type { Track, Album } from "../../../../shared/schema";
 
 interface TrackActionsMenuProps {
@@ -68,6 +69,7 @@ export function TrackActionsMenu({
   const { toast } = useToast();
   const { genres } = useGenres();
   const { isTrackDownloaded, downloadForOffline, downloadProgress, isOnline, removeDownload } = useOffline();
+  const isLocal = isLocalTrack(track);
 
   // ── Dropdown state ──────────────────────────────────────────────────────────
   const [open, setOpen] = useState(false);
@@ -119,7 +121,7 @@ export function TrackActionsMenu({
 
   const handleOpenChange = (isOpen: boolean) => {
     setOpen(isOpen);
-    if (isOpen && sharedWithMe.length === 0) fetchSharedWithMe();
+    if (isOpen && !isLocal && sharedWithMe.length === 0) fetchSharedWithMe();
   };
 
   const fetchUserAlbums = useCallback(async () => {
@@ -139,6 +141,7 @@ export function TrackActionsMenu({
   }, [user?.id]);
 
   const handleAddToPlaylist = async (playlistId: string, playlistName: string) => {
+    if (isLocal) return;
     setAddingToPlaylistId(playlistId);
     try {
       await addSongToPlaylist(playlistId, track.id);
@@ -156,7 +159,7 @@ export function TrackActionsMenu({
   };
 
   const handleAddToAlbum = async (album: Album) => {
-    if (addedToAlbumId === album.id) return;
+    if (isLocal || addedToAlbumId === album.id) return;
     setAddingToAlbumId(album.id);
     try {
       const updated = await apiRequestJson<Track>(
@@ -179,6 +182,7 @@ export function TrackActionsMenu({
   };
 
   const handleDelete = async () => {
+    if (isLocal) return;
     setIsDeleting(true);
     try {
       await apiRequestJson("DELETE", API_ENDPOINTS.tracks.delete(track.id));
@@ -197,6 +201,7 @@ export function TrackActionsMenu({
   };
 
   const handleSaveEdit = async () => {
+    if (isLocal) return;
     if (!editTitle.trim()) {
       toast({ variant: "destructive", title: "Title is required" });
       return;
@@ -258,6 +263,8 @@ export function TrackActionsMenu({
             Add to queue
           </DropdownMenuItem>
 
+          {!isLocal && (
+            <>
           <DropdownMenuSeparator />
 
           {/* Downloads */}
@@ -373,6 +380,17 @@ export function TrackActionsMenu({
                 <Disc3 className="h-3.5 w-3.5 mr-2 text-muted-foreground" />
                 Add to album
               </DropdownMenuItem>
+            </>
+          )}
+            </>
+          )}
+
+          {isLocal && (
+            <>
+              <DropdownMenuSeparator />
+              <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">
+                Stored on this device. Manage it in your Library.
+              </DropdownMenuLabel>
             </>
           )}
         </DropdownMenuContent>

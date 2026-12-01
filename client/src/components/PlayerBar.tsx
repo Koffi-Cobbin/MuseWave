@@ -24,6 +24,9 @@ import { useToast } from "@/hooks/use-toast";
 import { API_ENDPOINTS, API_BASE_URL, downloadTrack } from "@/lib/apiConfig";
 import { useOfflineAudio } from "@/hooks/useOfflineAudio";
 import { useOffline } from "@/contexts/offline-context";
+import { useLocalLibrary } from "@/contexts/local-library-context";
+import { isLocalTrack, isLocalTrackId } from "@/lib/localLibraryStorage";
+import { useTrackCover } from "@/hooks/useTrackCover";
 import { motion, AnimatePresence } from "framer-motion";
 import { PlayScreen } from "@/components/PlayScreen";
 import { QueueSheet } from "@/components/QueueSheet";
@@ -83,6 +86,7 @@ interface OverflowMenuProps {
   onShare: () => void;
   onCopyLink: () => void;
   isAuthenticated: boolean;
+  isLocal: boolean;
 }
 
 function OverflowMenu({
@@ -103,6 +107,7 @@ function OverflowMenu({
   onShare,
   onCopyLink,
   isAuthenticated,
+  isLocal,
 }: OverflowMenuProps) {
   return (
     <Popover open={open} onOpenChange={onOpenChange}>
@@ -112,6 +117,15 @@ function OverflowMenu({
         </Button>
       </PopoverTrigger>
       <PopoverContent className="w-44 p-1" side={side} align={align} sideOffset={8}>
+        {isLocal ? (
+          <div className="px-3 py-2.5">
+            <p className="text-sm font-medium">Local file</p>
+            <p className="mt-0.5 text-xs text-muted-foreground">
+              Stored on this device. Manage it in your Library.
+            </p>
+          </div>
+        ) : (
+          <>
         <button
           onClick={onLike}
           disabled={isLiking}
@@ -184,6 +198,8 @@ function OverflowMenu({
           <Link2 className="h-4 w-4 shrink-0 text-muted-foreground" />
           Copy link
         </button>
+          </>
+        )}
       </PopoverContent>
     </Popover>
   );
@@ -204,8 +220,14 @@ function PlayerBar() {
   } = usePlayer();
   const { user, isAuthenticated } = useAuth();
   const { isTrackDownloaded, downloadForOffline, isOnline } = useOffline();
+  const {
+    hasLocalTrack,
+    isLoading: localLibraryLoading,
+  } = useLocalLibrary();
   const { toast } = useToast();
 
+  const isLocalActive = active ? isLocalTrack(active) : false;
+  const activeCoverUrl = useTrackCover(active);
   const offlineAudioSrc = useOfflineAudio(active);
 
   // Resolve the next track and its audio src (incl. offline blob) for preloading
@@ -288,6 +310,9 @@ function PlayerBar() {
   // ── Play recording (defined before ended handler which references it) ──
 
   const recordPlay = useCallback(async (trackId: string, durationSec: number, completed: boolean) => {
+    // Local imports have no server-side track/play record.
+    if (isLocalTrackId(trackId)) return;
+
     try {
       const accessToken = localStorage.getItem("accessToken") ?? "";
       const headers: Record<string, string> = { "Content-Type": "application/json" };
@@ -414,15 +439,30 @@ function PlayerBar() {
     const audio = audioRef.current;
     if (!audio || !active) return;
 
-    const currentId = active?.id ?? null;
-    const isNewTrack = currentId !== prevActiveIdRef.current;
-    prevActiveIdRef.current = currentId;
-
     if (!isPlaying) {
       // Pause the audio (handles same-track pause from track cards / pages)
       audio.pause();
       return;
     }
+
+    const localActive = isLocalTrack(active.id);
+
+    // Local imports have no fetchable URL — `audioUrl` is only a sentinel.
+    // Wait for `useOfflineAudio` to resolve the IndexedDB blob before starting
+    // playback. This effect re-runs when `offlineAudioSrc` arrives.
+    if (localActive && !offlineAudioSrc) return;
+
+    // Hand the strategy a real URL. For local imports this is the blob URL;
+    // without it the strategy would assign `local://<id>` and the media
+    // element would fire an error before the blob resolved.
+    const playableTrack =
+      localActive && offlineAudioSrc
+        ? { ...active, audioUrl: offlineAudioSrc }
+        : active;
+
+    const currentId = active?.id ?? null;
+    const isNewTrack = currentId !== prevActiveIdRef.current;
+    prevActiveIdRef.current = currentId;
 
     if (isNewTrack) {
       // New track: let the platform strategy load and play
@@ -441,14 +481,23 @@ function PlayerBar() {
         return;
       }
       gaplessActiveRef.current = null; // clear stale marker if track changed
-      nonGesturePlay(active).catch(() => setIsPlaying(false));
+      nonGesturePlay(playableTrack).catch(() => setIsPlaying(false));
     } else if (audio.paused && !isPlayPending) {
       // Same track, user resumed (from track card / page toggle).
       // Bug D fix: use safePlay — this effect runs outside the gesture stack,
       // so direct audio.play() would be blocked by iOS autoplay policy.
       safePlay(audio).catch(() => setIsPlaying(false));
     }
-  }, [active, isPlaying, isPlayPending, setAutoPlay, setIsPlaying, nonGesturePlay, safePlay]);
+  }, [
+    active,
+    isPlaying,
+    isPlayPending,
+    offlineAudioSrc,
+    setAutoPlay,
+    setIsPlaying,
+    nonGesturePlay,
+    safePlay,
+  ]);
 
   // ── Gapless preload effects ───────────────────────────────────────────────
   //
@@ -525,6 +574,7 @@ function PlayerBar() {
   // ── Media Session API — lock screen / notification / hardware controls ───
   useMediaSession({
     active,
+    coverUrl: activeCoverUrl,
     isPlaying,
     currentTime,
     duration,
@@ -581,7 +631,21 @@ function PlayerBar() {
   const offlineSkipCountRef = useRef(0);
 
   useEffect(() => {
-    if (isOnline === false && active && !isTrackDownloaded(active.id)) {
+    if (!active) {
+      offlineSkipCountRef.current = 0;
+      return;
+    }
+
+    const local = isLocalTrack(active.id);
+    // A local track that is no longer in IndexedDB (deleted while queued) is
+    // unavailable even when online. While the library is still loading, don't
+    // guess — avoid skipping a valid track.
+    const localMissing =
+      local && !localLibraryLoading && !hasLocalTrack(active.id);
+    const offlineMissing =
+      isOnline === false && !isTrackDownloaded(active.id) && !local;
+
+    if (localMissing || offlineMissing) {
       offlineSkipCountRef.current += 1;
       if (offlineSkipCountRef.current > 10) {
         offlineSkipCountRef.current = 0;
@@ -591,7 +655,13 @@ function PlayerBar() {
     } else {
       offlineSkipCountRef.current = 0;
     }
-  }, [active?.id, isOnline]);
+  }, [
+    active?.id,
+    isOnline,
+    localLibraryLoading,
+    hasLocalTrack,
+    isTrackDownloaded,
+  ]);
 
   useEffect(() => {
     setIsLiked(false);
@@ -601,6 +671,10 @@ function PlayerBar() {
 
   useEffect(() => {
     if (!active || !user) return;
+    if (isLocalTrackId(active.id)) {
+      setIsLiked(false);
+      return;
+    }
     fetch(`${API_BASE_URL}${API_ENDPOINTS.likes.check(active.id, user.id)}`, {
       headers: { Authorization: `Bearer ${localStorage.getItem("accessToken") ?? ""}` },
     })
@@ -766,6 +840,10 @@ function PlayerBar() {
   const handleLike = async (e?: React.MouseEvent) => {
     e?.stopPropagation();
     if (!active) return;
+    if (isLocalTrackId(active.id)) {
+      toast({ title: "Local track", description: "Local files can't be liked on MuseWave." });
+      return;
+    }
     if (!isAuthenticated || !user) {
       toast({ title: "Log in to like tracks", variant: "destructive" });
       return;
@@ -793,6 +871,10 @@ function PlayerBar() {
 
   const handleDownload = async () => {
     if (!active) return;
+    if (isLocalTrackId(active.id)) {
+      toast({ title: "Already on this device", description: "This file lives in your local library." });
+      return;
+    }
     setMobileMenuOpen(false);
     setDesktopMenuOpen(false);
     setIsDownloading(true);
@@ -808,6 +890,10 @@ function PlayerBar() {
 
   const handleSaveOffline = async () => {
     if (!active || isSavingOffline) return;
+    if (isLocalTrackId(active.id)) {
+      toast({ title: "Already on this device", description: "This file is stored in your local library." });
+      return;
+    }
     setMobileMenuOpen(false);
     setDesktopMenuOpen(false);
     setIsSavingOffline(true);
@@ -824,6 +910,10 @@ function PlayerBar() {
   const handleShare = async () => {
     setMobileMenuOpen(false);
     setDesktopMenuOpen(false);
+    if (active && isLocalTrackId(active.id)) {
+      toast({ title: "Local track", description: "Publish this track to MuseWave before sharing it." });
+      return;
+    }
     const url = active ? `${window.location.origin}/artist/${active.artistSlug}` : window.location.href;
     const title = active ? `${active.title} by ${active.artist}` : "MuseWave";
     const text = active ? `Check out "${active.title}" by ${active.artist} on MuseWave!` : "Discover indie music on MuseWave!";
@@ -838,6 +928,10 @@ function PlayerBar() {
   const handleCopyLink = async () => {
     setMobileMenuOpen(false);
     setDesktopMenuOpen(false);
+    if (active && isLocalTrackId(active.id)) {
+      toast({ title: "Local track", description: "Local files don't have a public link." });
+      return;
+    }
     const url = active ? `${window.location.origin}/artist/${active.artistSlug}` : window.location.href;
     await navigator.clipboard.writeText(url).catch(() => {});
     toast({ title: "Link copied!", description: "Link copied to clipboard." });
@@ -857,6 +951,7 @@ function PlayerBar() {
     onSaveOffline: handleSaveOffline,
     onShare: handleShare,
     onCopyLink: handleCopyLink,
+    isLocal: isLocalActive,
   };
 
   const mobileMenuProps = {
@@ -1008,11 +1103,11 @@ function PlayerBar() {
                   >
                     <div className={cn(
                       "h-10 w-10 shrink-0 overflow-hidden rounded-xl border border-white/10",
-                      !active.coverUrl && "bg-gradient-to-br",
-                      active.coverUrl ? "" : active.coverGradient || "from-emerald-500/40 to-fuchsia-500/30",
+                      !activeCoverUrl && "bg-gradient-to-br",
+                      activeCoverUrl ? "" : active.coverGradient || "from-emerald-500/40 to-fuchsia-500/30",
                     )}>
-                      {active.coverUrl && (
-                        <img src={active.coverUrl} alt="" className="h-full w-full object-cover" />
+                      {activeCoverUrl && (
+                        <img src={activeCoverUrl} alt="" className="h-full w-full object-cover" />
                       )}
                     </div>
 
@@ -1150,11 +1245,11 @@ function PlayerBar() {
                 >
                   <div className={cn(
                     "h-full w-full",
-                    !active.coverUrl && "bg-gradient-to-br",
-                    active.coverUrl ? "" : active.coverGradient || "from-emerald-500/40 to-fuchsia-500/30",
+                    !activeCoverUrl && "bg-gradient-to-br",
+                    activeCoverUrl ? "" : active.coverGradient || "from-emerald-500/40 to-fuchsia-500/30",
                   )}>
-                    {active.coverUrl && (
-                      <img src={active.coverUrl} alt={`${active.title} cover`} className="h-full w-full object-cover" />
+                    {activeCoverUrl && (
+                      <img src={activeCoverUrl} alt={`${active.title} cover`} className="h-full w-full object-cover" />
                     )}
                   </div>
                   <div className="absolute inset-0 flex items-center justify-center bg-black/50 opacity-0 transition group-hover:opacity-100">
@@ -1219,19 +1314,23 @@ function PlayerBar() {
                     />
                   </div>
 
-                  <Button variant="ghost" size="sm" className="px-2" onClick={handleLike} disabled={isLiking} data-testid="button-player-like">
-                    <Heart className={cn("h-3.5 w-3.5 transition-colors", isLiked ? "fill-rose-500 text-rose-500" : "text-muted-foreground")} />
-                  </Button>
+                  {!isLocalActive && (
+                    <Button variant="ghost" size="sm" className="px-2" onClick={handleLike} disabled={isLiking} data-testid="button-player-like">
+                      <Heart className={cn("h-3.5 w-3.5 transition-colors", isLiked ? "fill-rose-500 text-rose-500" : "text-muted-foreground")} />
+                    </Button>
+                  )}
 
-                  <SupportDialog
-                    open={supportOpen}
-                    onOpenChange={setSupportOpen}
-                    trigger={
-                      <Button variant="ghost" size="sm" data-testid="button-player-support-desktop">
-                        <Crown className="h-3.5 w-3.5" />
-                      </Button>
-                    }
-                  />
+                  {!isLocalActive && (
+                    <SupportDialog
+                      open={supportOpen}
+                      onOpenChange={setSupportOpen}
+                      trigger={
+                        <Button variant="ghost" size="sm" data-testid="button-player-support-desktop">
+                          <Crown className="h-3.5 w-3.5" />
+                        </Button>
+                      }
+                    />
+                  )}
 
                   <OverflowMenu side="top" align="end" {...desktopMenuProps} />
                 </div>

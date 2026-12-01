@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useLocation, Link } from "wouter";
-import { Home as HomeIcon, Compass, UploadCloud, Download, WifiOff, User as UserIcon, LogOut, Music, LayoutDashboard, Headphones, Disc3 } from "lucide-react";
+import { Home as HomeIcon, Compass, UploadCloud, Download, WifiOff, User as UserIcon, LogOut, Music, LayoutDashboard, Headphones, Disc3, Library } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/contexts/auth-context";
@@ -161,6 +161,7 @@ export default function BottomNav() {
   const items = [
     { href: "/", label: "Home", icon: HomeIcon, testId: "link-nav-home" },
     { href: "/discover", label: "Discover", icon: Compass, testId: "link-nav-discover" },
+    { href: "/library", label: "Library", icon: Library, testId: "link-nav-library" },
     { href: "/upload", label: "Upload", icon: UploadCloud, testId: "link-nav-upload" },
     ...(isAuthenticated ? [{ href: "/playlists", label: "Playlists", icon: Music, testId: "link-nav-playlists" }] : []),
   ];
