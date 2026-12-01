@@ -242,6 +242,40 @@ function PlayerBar() {
   const nextOfflineAudioSrc = useOfflineAudio(nextTrack);
 
   const audioRef = useRef<HTMLAudioElement>(null);
+  const desktopBarRef = useRef<HTMLDivElement | null>(null);
+
+  // Expose the real desktop player height to CSS so page containers can reserve
+  // exactly enough room for it (including the offline banner) instead of relying
+  // on a guessed Tailwind padding value.
+  useEffect(() => {
+    const root = document.documentElement;
+    const bar = desktopBarRef.current;
+
+    if (!bar || !active) {
+      root.style.setProperty("--player-bar-height", "0px");
+      return;
+    }
+
+    const syncHeight = () => {
+      root.style.setProperty(
+        "--player-bar-height",
+        `${bar.getBoundingClientRect().height}px`,
+      );
+    };
+
+    syncHeight();
+    const observer =
+      typeof ResizeObserver === "undefined"
+        ? null
+        : new ResizeObserver(syncHeight);
+    observer?.observe(bar);
+    window.addEventListener("resize", syncHeight);
+
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener("resize", syncHeight);
+    };
+  }, [active]);
 
   // ── Volume persistence ────────────────────────────────────────────────────
   const [volume, setVolume] = useState<number>(() => {
@@ -1204,11 +1238,13 @@ function PlayerBar() {
                 DESKTOP
             ══════════════════════════════════════════════ */}
             <motion.div
+              ref={desktopBarRef}
               initial={{ y: 20, opacity: 0 }}
               animate={{ y: 0, opacity: 1 }}
               exit={{ y: 20, opacity: 0 }}
               transition={{ type: "spring", stiffness: 400, damping: 35 }}
               className="fixed inset-x-0 bottom-0 z-40 hidden border-t border-white/8 bg-background/85 backdrop-blur-2xl lg:block lg:pl-64"
+              data-testid="player-bar-desktop"
             >
               {!isOnline && (
                 <div className="flex items-center justify-center gap-1.5 bg-amber-500/15 py-1.5 text-xs text-amber-400">

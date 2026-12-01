@@ -256,6 +256,10 @@ npm run build   → client + server build succeeded
 
 `npm run check` still reports only the pre-existing errors in `artist.tsx`, `dashboard.tsx`, and `verify-email.tsx`.
 
+### Player-bar clearance
+
+The desktop player bar publishes its measured height as `--player-bar-height`. The local library, local playlist detail, and downloads pages use `calc(var(--player-bar-height) + 4rem)` for desktop bottom padding, so the final row clears the bar even when the offline banner increases its height. The service worker cache was bumped to `musewave-v4` to purge stale app-shell CSS after UI changes.
+
 ### Manual smoke checks
 
 - Create a playlist, add several tracks, reorder them by drag, reload, and confirm the order persists.

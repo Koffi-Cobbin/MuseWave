@@ -1,8 +1,8 @@
-// MuseWave Service Worker v3
+// MuseWave Service Worker v4
 // Strategy: network-first for all same-origin GET requests.
 // Falls back to cache when offline. Never blocks install on missing files.
 
-const CACHE_NAME = "musewave-v3";
+const CACHE_NAME = "musewave-v4";
 
 // App shell — pre-cached during install for offline support
 const SHELL_URLS = [
