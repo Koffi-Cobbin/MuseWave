@@ -220,7 +220,7 @@ export default function Downloads() {
 
   return (
     <div className="flex min-h-screen flex-col bg-[radial-gradient(100vw_60vh_at_20%_0%,rgba(16,185,129,0.18),transparent_60%),radial-gradient(90vw_70vh_at_80%_10%,rgba(168,85,247,0.14),transparent_62%),radial-gradient(80vw_50vh_at_50%_100%,rgba(34,211,238,0.10),transparent_55%)]">
-      <div className="mx-auto w-full max-w-3xl px-2 py-4 pb-44 sm:px-4 sm:py-6 sm:pb-44 lg:py-8 lg:pb-32">
+      <div className="mx-auto w-full max-w-3xl px-2 pt-4 pb-44 sm:px-4 sm:pt-6 sm:pb-44 lg:pt-8 lg:pb-[calc(var(--player-bar-height,5rem)+4rem)]">
 
         {/* Header */}
         <header className="mb-6 flex items-center justify-between gap-3">
