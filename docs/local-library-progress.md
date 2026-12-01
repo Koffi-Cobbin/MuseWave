@@ -207,3 +207,66 @@ npm run build   → client + server build succeeded
 - Phase 4 can build local playlist CRUD on top of `getAllLocalPlaylists` + the existing storage helpers.
 - The `LocalLibraryProvider` already owns `playlists` and `reorderTracks`, so playlist UI can reuse its refresh cycle.
 - Phase 5 should add a push dialog and use `updateLocalTrackPublish` after a successful upload.
+
+---
+
+## Phase 4 — Local playlists ✅
+
+**Goal**: Make local playlists fully usable on-device: create/edit/delete, add/remove tracks, drag reorder, a detail page, and Play all.
+
+### Deliverables
+
+| File | Action |
+|---|---|
+| `client/src/contexts/local-library-context.tsx` | **Edited** — playlist actions (`createPlaylist`, `updatePlaylist`, `deletePlaylist`, add/remove/reorder tracks) and silent post-load refreshes |
+| `client/src/pages/library.tsx` | **Edited** — playlist tab now creates/plays/edits real playlists; `?tab=playlists` deep-link support |
+| `client/src/pages/local-playlist-detail.tsx` | **Created** — `/library/playlists/:id` header, Play all, add/edit/delete, track rows, drag/touch reorder, remove confirmation |
+| `client/src/components/library/LocalPlaylistCard.tsx` | **Created** — playlist grid card with Play, Open, edit, and delete menu actions |
+| `client/src/components/library/LocalPlaylistDialog.tsx` | **Created** — shared create/rename dialog for name + description |
+| `client/src/components/library/DeleteLocalPlaylistDialog.tsx` | **Created** — delete confirmation that keeps imported tracks intact |
+| `client/src/components/library/AddLocalTracksDialog.tsx` | **Created** — searchable multi-select picker for tracks not already in the playlist |
+| `client/src/App.tsx` | **Edited** — `/library/playlists/:id` route |
+
+### Behavior
+
+1. `/library?tab=playlists` lists local playlists with track count, duration, description, Play, and Open.
+2. Creating a playlist navigates to its detail page so imported tracks can be added immediately.
+3. The detail page supports Play all, per-track play, add tracks, edit metadata, delete the playlist, and remove tracks from the playlist.
+4. Drag-and-drop reorder works with mouse/desktop drag events and a touch drag handle; the order is persisted optimistically and rolled back on failure.
+5. Removing a track from a playlist keeps the file in the library. Deleting a track globally still cleans every playlist reference via `deleteLocalTrack`.
+6. Deleting a playlist removes only the playlist record and its pending playlist publish jobs; its audio tracks remain.
+7. Local playlist IDs stay `localpl_*`, and no server playlist endpoint is called.
+
+### Key decisions
+
+- **Playlist dialogs are local-only components**, separate from the server playlist modals, so local IDs can never fall into authenticated API paths.
+- **The detail page derives its rows from context state**, so a global track edit/delete or playlist refresh is reflected without local caches.
+- **Reorder is optimistic** (`optimisticIds`) and only clears after the IndexedDB write + provider refresh complete; failed writes restore the previous order.
+- **The picker hides existing members** instead of letting users add duplicates; storage still deduplicates defensively.
+- **Follow-up refreshes are silent** (`hasLoadedRef`) so edits, adds, removes, and reorders do not flash a full-page loading state.
+- **Card dialogs are self-contained**, keeping `/library` layout code small while the detail page reuses the same dialog components.
+
+### Verification
+
+```
+npm test        → 40 passed (storage playlist CRUD/dedupe/reorder/remove/delete included)
+npm run check   → no errors in new/changed files
+npm run build   → client + server build succeeded
+```
+
+`npm run check` still reports only the pre-existing errors in `artist.tsx`, `dashboard.tsx`, and `verify-email.tsx`.
+
+### Manual smoke checks
+
+- Create a playlist, add several tracks, reorder them by drag, reload, and confirm the order persists.
+- Play all from the card and from the detail page; confirm next/prev continues through the playlist queue.
+- Remove a track from a playlist and confirm the file remains in `/library`.
+- Delete a track from the library while its playlist detail is open; confirm the row and playlist count update.
+- Delete a playlist; confirm its tracks remain and the app returns to the playlists tab.
+- Open `/library/playlists/<deleted-id>` directly; confirm the not-found state.
+
+### Notes for next phases
+
+- Phase 5 should add the single-track push action to `LocalTrackActionsMenu` / the detail page and write `publish` state through `updateLocalTrackPublish`.
+- Phase 6 can use the existing `publish_jobs` queue; playlist push should preserve `trackIds` order and update playlist publish state.
+- Phase 7 should add keyboard-accessible reorder controls and multi-tab refresh for local playlists.

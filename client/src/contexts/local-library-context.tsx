@@ -15,17 +15,25 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
 import type { Track } from "../../../shared/schema";
 import type { LocalPlaylistRecord, LocalTrackMeta } from "@/lib/offlineDb";
 import {
+  addTracksToLocalPlaylist,
+  createLocalPlaylist,
+  deleteLocalPlaylist,
   deleteLocalTrack,
   getAllLocalPlaylists,
   getAllLocalTracks,
+  removeTrackFromLocalPlaylist,
+  reorderLocalPlaylist,
   reorderLocalTracks,
+  updateLocalPlaylist,
   updateLocalTrack,
+  type LocalPlaylistPatch,
   type LocalTrackPatch,
 } from "@/lib/localLibraryStorage";
 import {
@@ -43,7 +51,7 @@ import type {
 interface LocalLibraryContextType {
   /** Local tracks, in user-defined order. Audio blobs are stripped. */
   tracks: LocalTrackMeta[];
-  /** Local playlists (read-only in Phase 3). */
+  /** Local playlists, most recently updated first. */
   playlists: LocalPlaylistRecord[];
   isLoading: boolean;
   error: string | null;
@@ -72,6 +80,28 @@ interface LocalLibraryContextType {
   deleteTrack: (id: string) => Promise<void>;
   reorderTracks: (trackIds: string[]) => Promise<void>;
 
+  createPlaylist: (
+    name: string,
+    description?: string,
+  ) => Promise<LocalPlaylistRecord>;
+  updatePlaylist: (
+    id: string,
+    patch: LocalPlaylistPatch,
+  ) => Promise<LocalPlaylistRecord | undefined>;
+  deletePlaylist: (id: string) => Promise<void>;
+  addTracksToPlaylist: (
+    id: string,
+    trackIds: string[],
+  ) => Promise<LocalPlaylistRecord | undefined>;
+  removeTrackFromPlaylist: (
+    id: string,
+    trackId: string,
+  ) => Promise<LocalPlaylistRecord | undefined>;
+  reorderPlaylistTracks: (
+    id: string,
+    trackIds: string[],
+  ) => Promise<LocalPlaylistRecord | undefined>;
+
   toPlayerTrack: (track: LocalTrackMeta) => Track;
 }
 
@@ -93,6 +123,7 @@ export function LocalLibraryProvider({ children }: { children: ReactNode }) {
   const [error, setError] = useState<string | null>(null);
   const [storageUsed, setStorageUsed] = useState(0);
   const [storageQuota, setStorageQuota] = useState<number | null>(null);
+  const hasLoadedRef = useRef(false);
 
   const refreshStorage = useCallback(async () => {
     const info = await getStorageInfo();
@@ -101,7 +132,10 @@ export function LocalLibraryProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const refresh = useCallback(async () => {
-    setIsLoading(true);
+    // Only the initial load should replace the page with a loading state.
+    // Follow-up refreshes (playlist edits, imports, track deletes) update in
+    // place so the UI does not flash.
+    if (!hasLoadedRef.current) setIsLoading(true);
     try {
       const [nextTracks, nextPlaylists] = await Promise.all([
         getAllLocalTracks(),
@@ -115,6 +149,7 @@ export function LocalLibraryProvider({ children }: { children: ReactNode }) {
         err instanceof Error ? err.message : "Could not read the local library.",
       );
     } finally {
+      hasLoadedRef.current = true;
       setIsLoading(false);
     }
   }, []);
@@ -187,6 +222,59 @@ export function LocalLibraryProvider({ children }: { children: ReactNode }) {
     [refresh],
   );
 
+  const createPlaylist = useCallback(
+    async (name: string, description?: string) => {
+      const playlist = await createLocalPlaylist({ name, description });
+      await refresh();
+      return playlist;
+    },
+    [refresh],
+  );
+
+  const updatePlaylist = useCallback(
+    async (id: string, patch: LocalPlaylistPatch) => {
+      const playlist = await updateLocalPlaylist(id, patch);
+      await refresh();
+      return playlist;
+    },
+    [refresh],
+  );
+
+  const deletePlaylist = useCallback(
+    async (id: string) => {
+      await deleteLocalPlaylist(id);
+      await refresh();
+    },
+    [refresh],
+  );
+
+  const addTracksToPlaylist = useCallback(
+    async (id: string, trackIds: string[]) => {
+      const playlist = await addTracksToLocalPlaylist(id, trackIds);
+      await refresh();
+      return playlist;
+    },
+    [refresh],
+  );
+
+  const removeTrackFromPlaylist = useCallback(
+    async (id: string, trackId: string) => {
+      const playlist = await removeTrackFromLocalPlaylist(id, trackId);
+      await refresh();
+      return playlist;
+    },
+    [refresh],
+  );
+
+  const reorderPlaylistTracks = useCallback(
+    async (id: string, trackIds: string[]) => {
+      const playlist = await reorderLocalPlaylist(id, trackIds);
+      await refresh();
+      return playlist;
+    },
+    [refresh],
+  );
+
   return (
     <LocalLibraryContext.Provider
       value={{
@@ -209,6 +297,12 @@ export function LocalLibraryProvider({ children }: { children: ReactNode }) {
         updateTrack,
         deleteTrack,
         reorderTracks,
+        createPlaylist,
+        updatePlaylist,
+        deletePlaylist,
+        addTracksToPlaylist,
+        removeTrackFromPlaylist,
+        reorderPlaylistTracks,
         toPlayerTrack,
       }}
     >
