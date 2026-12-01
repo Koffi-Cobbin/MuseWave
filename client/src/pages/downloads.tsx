@@ -251,6 +251,16 @@ export default function Downloads() {
               </div>
             </div>
           </div>
+          <Link href="/library">
+            <Button
+              variant="outline"
+              size="sm"
+              className="border-white/10 text-xs"
+              data-testid="link-downloads-library"
+            >
+              Local Library
+            </Button>
+          </Link>
         </header>
 
         {/* Storage bar */}

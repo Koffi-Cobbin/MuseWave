@@ -8,12 +8,14 @@ import { AuthProvider } from "@/contexts/auth-context";
 import { PlayerProvider } from "@/contexts/player-context";
 import { PlaylistProvider } from "@/contexts/playlist-context";
 import { OfflineProvider } from "@/contexts/offline-context";
+import { LocalLibraryProvider } from "@/contexts/local-library-context";
 import { SidebarNav } from "@/components/SidebarNav";
 import PlayerBar from "@/components/PlayerBar";
 import BottomNav from "@/components/BottomNav";
 import NotFound from "@/pages/not-found";
 import Home from "@/pages/home";
 import Downloads from "@/pages/downloads";
+import Library from "@/pages/library";
 import Upload from "./pages/upload";
 import Artist from "./pages/artist";
 import Discover from "./pages/discover";
@@ -50,6 +52,7 @@ function Router() {
         <Route path="/playlists/link/:token" component={SharedPlaylist} />
         <Route path="/playlists/:id" component={PlaylistDetail} />
         <Route path="/downloads" component={Downloads} />
+        <Route path="/library" component={Library} />
         <Route path="/albums" component={MyAlbums} />
         <Route path="/albums/:id" component={AlbumDetail} />
         <Route path="/dashboard" component={Dashboard} />
@@ -68,22 +71,24 @@ function App() {
         <PlayerProvider>
           <PlaylistProvider>
             <OfflineProvider>
-            <TooltipProvider>
-              {/* Persistent sidebar on desktop */}
-              <aside className="fixed left-0 top-0 z-50 hidden h-screen w-64 border-r border-white/10 bg-background p-4 lg:flex lg:flex-col">
-                <SidebarNav />
-              </aside>
+              <LocalLibraryProvider>
+                <TooltipProvider>
+                  {/* Persistent sidebar on desktop */}
+                  <aside className="fixed left-0 top-0 z-50 hidden h-screen w-64 border-r border-white/10 bg-background p-4 lg:flex lg:flex-col">
+                    <SidebarNav />
+                  </aside>
 
-              {/* Page content — offset for sidebar on desktop */}
-              <div className="min-h-screen overflow-x-hidden lg:pl-64">
-                <Toaster />
-                <Router />
-              </div>
+                  {/* Page content — offset for sidebar on desktop */}
+                  <div className="min-h-screen overflow-x-hidden lg:pl-64">
+                    <Toaster />
+                    <Router />
+                  </div>
 
-              {/* Global overlays — rendered above all pages */}
-              <BottomNav />
-              <PlayerBar />
-            </TooltipProvider>
+                  {/* Global overlays — rendered above all pages */}
+                  <BottomNav />
+                  <PlayerBar />
+                </TooltipProvider>
+              </LocalLibraryProvider>
             </OfflineProvider>
           </PlaylistProvider>
         </PlayerProvider>

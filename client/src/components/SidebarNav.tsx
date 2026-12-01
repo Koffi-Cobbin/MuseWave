@@ -20,6 +20,7 @@ import {
   LayoutDashboard,
   Headphones,
   Disc3,
+  Library,
 } from "lucide-react";
 
 // ─── Logo ────────────────────────────────────────────────────────────────────
@@ -79,6 +80,7 @@ export function SidebarNav({ onMobileClose }: SidebarNavProps) {
     { href: "/discover", label: "Discover", icon: Compass, testId: "link-nav-discover" },
     { href: "/upload", label: "Upload", icon: UploadCloud, testId: "link-nav-upload" },
     { href: "/downloads", label: "Downloads", icon: Download, testId: "link-nav-downloads" },
+    { href: "/library", label: "Library", icon: Library, testId: "link-nav-library" },
   ];
 
   const authenticatedItems = [

@@ -26,6 +26,8 @@ import { useOffline } from "@/contexts/offline-context";
 import { useToast } from "@/hooks/use-toast";
 import { API_BASE_URL, API_ENDPOINTS, downloadTrack } from "@/lib/apiConfig";
 import { apiRequestJson } from "@/lib/queryClient";
+import { isLocalTrack, isLocalTrackId } from "@/lib/localLibraryStorage";
+import { useTrackCover } from "@/hooks/useTrackCover";
 import type { Track } from "../../../shared/schema";
 
 interface PlayScreenProps {
@@ -113,6 +115,8 @@ export function PlayScreen({
   const { isAuthenticated } = useAuth();
   const { isTrackDownloaded, downloadForOffline, downloadProgress, isOnline } = useOffline();
   const { toast } = useToast();
+  const isLocal = active ? isLocalTrack(active) : false;
+  const coverUrl = useTrackCover(active);
 
   const [lyricsExpanded, setLyricsExpanded] = useState(false);
   const [isDownloading, setIsDownloading] = useState(false);
@@ -123,6 +127,12 @@ export function PlayScreen({
 
   useEffect(() => {
     if (!open || !active) return;
+    if (isLocalTrackId(active.id)) {
+      setDataLoading(false);
+      setArtistData(null);
+      setArtistTracks([]);
+      return;
+    }
     setDataLoading(true);
     setArtistData(null);
     setArtistTracks([]);
@@ -137,10 +147,14 @@ export function PlayScreen({
         : [];
       setArtistTracks(others);
     }).finally(() => setDataLoading(false));
-  }, [open, active?.id]);
+  }, [open, active?.id, active?.artistSlug]);
 
   const handleDownload = async () => {
     if (!active) return;
+    if (isLocalTrackId(active.id)) {
+      toast({ title: "Already on this device", description: "This file lives in your local library." });
+      return;
+    }
     setIsDownloading(true);
     try {
       await downloadTrack(active.id, `${active.artist} - ${active.title}.${active.audioFormat || "mp3"}`);
@@ -154,6 +168,10 @@ export function PlayScreen({
 
   const handleSaveOffline = async () => {
     if (!active || isSavingOffline || !isOnline) return;
+    if (isLocalTrackId(active.id)) {
+      toast({ title: "Already on this device", description: "This file is stored in your local library." });
+      return;
+    }
     setIsSavingOffline(true);
     try {
       await downloadForOffline(active);
@@ -167,6 +185,13 @@ export function PlayScreen({
 
   const handleShare = async () => {
     if (!active) return;
+    if (isLocalTrackId(active.id)) {
+      toast({
+        title: "Local track",
+        description: "Publish this track to MuseWave before sharing it.",
+      });
+      return;
+    }
     const url = `${window.location.origin}/artist/${active.artistSlug}`;
     const title = `${active.title} by ${active.artist}`;
     const text = `Check out "${active.title}" by ${active.artist} on MuseWave!`;
@@ -180,7 +205,7 @@ export function PlayScreen({
 
   if (!active) return null;
 
-  const hasCover = !!active.coverUrl;
+  const hasCover = !!coverUrl;
   const gradient = active.coverGradient || "from-emerald-500/60 via-fuchsia-500/40 to-cyan-500/30";
 
   const lyricsText = active.lyrics || "";
@@ -231,6 +256,8 @@ export function PlayScreen({
         </section>
       )}
 
+      {!isLocal && (
+        <>
       {/* About Artist */}
       <section className="bg-black/30 px-7 py-5 backdrop-blur-sm">
         <h2 className="mb-4 text-xs font-semibold uppercase tracking-widest text-white/50">About the Artist</h2>
@@ -304,6 +331,18 @@ export function PlayScreen({
           <p className="text-sm text-white/40 italic">No other tracks available.</p>
         )}
       </section>
+        </>
+      )}
+
+      {isLocal && (
+        <section className="bg-black/30 px-7 py-5 pb-12 backdrop-blur-sm">
+          <h2 className="mb-4 text-xs font-semibold uppercase tracking-widest text-white/50">Local file</h2>
+          <p className="text-sm leading-relaxed text-white/60">
+            This track is stored on this device. Playback works offline; likes,
+            sharing, and artist pages are available after it is published online.
+          </p>
+        </section>
+      )}
     </div>
   );
 
@@ -324,7 +363,7 @@ export function PlayScreen({
             {hasCover ? (
               <>
                 <img
-                  src={active.coverUrl}
+                  src={coverUrl}
                   alt=""
                   className="absolute inset-0 h-full w-full object-cover"
                   style={{ filter: "blur(60px) saturate(1.6) brightness(0.55)", transform: "scale(1.12)" }}
@@ -361,16 +400,22 @@ export function PlayScreen({
                 <ChevronDown className="h-5 w-5" />
               </button>
               <div className="text-xs font-medium uppercase tracking-widest text-white/60">Now Playing</div>
-              <button
-                type="button"
-                onClick={onLike}
-                disabled={isLiking}
-                className="flex h-10 w-10 items-center justify-center rounded-full bg-white/10 text-white transition hover:bg-white/20 disabled:opacity-50"
-                data-testid="button-play-screen-like"
-                aria-label={isLiked ? "Unlike" : "Like"}
-              >
-                <Heart className={cn("h-5 w-5 transition-colors", isLiked ? "fill-rose-500 text-rose-500" : "text-white")} />
-              </button>
+              {isLocal ? (
+                <span className="rounded-full border border-white/15 bg-white/10 px-3 py-1 text-[10px] font-semibold uppercase tracking-wider text-white/70">
+                  Local
+                </span>
+              ) : (
+                <button
+                  type="button"
+                  onClick={onLike}
+                  disabled={isLiking}
+                  className="flex h-10 w-10 items-center justify-center rounded-full bg-white/10 text-white transition hover:bg-white/20 disabled:opacity-50"
+                  data-testid="button-play-screen-like"
+                  aria-label={isLiked ? "Unlike" : "Like"}
+                >
+                  <Heart className={cn("h-5 w-5 transition-colors", isLiked ? "fill-rose-500 text-rose-500" : "text-white")} />
+                </button>
+              )}
             </div>
 
             {/* Cover art */}
@@ -385,7 +430,7 @@ export function PlayScreen({
                   !hasCover && gradient,
                 )}
               >
-                {hasCover && <img src={active.coverUrl} alt={`${active.title} cover`} className="h-full w-full object-cover" />}
+                {hasCover && <img src={coverUrl} alt={`${active.title} cover`} className="h-full w-full object-cover" />}
                 {!hasCover && (
                   <div className="flex h-full w-full items-center justify-center">
                     <Music2 className="h-24 w-24 text-white/30" />
@@ -402,15 +447,25 @@ export function PlayScreen({
                 </h1>
                 {/* Artist name + Repeat (inline) */}
                 <div className="mt-1 flex items-center justify-between gap-2">
-                  <Link
-                    href={`/artist/${active.artistSlug}`}
-                    onClick={onClose}
-                    className="flex items-center gap-1.5 text-sm text-white/70 hover:text-white transition-colors min-w-0"
-                    data-testid="link-play-screen-artist"
-                  >
-                    <Music2 className="h-3.5 w-3.5 shrink-0" />
-                    <span className="truncate font-medium">{active.artist}</span>
-                  </Link>
+                  {isLocal ? (
+                    <div
+                      className="flex min-w-0 items-center gap-1.5 text-sm text-white/70"
+                      data-testid="text-play-screen-artist-local"
+                    >
+                      <Music2 className="h-3.5 w-3.5 shrink-0" />
+                      <span className="truncate font-medium">{active.artist}</span>
+                    </div>
+                  ) : (
+                    <Link
+                      href={`/artist/${active.artistSlug}`}
+                      onClick={onClose}
+                      className="flex items-center gap-1.5 text-sm text-white/70 hover:text-white transition-colors min-w-0"
+                      data-testid="link-play-screen-artist"
+                    >
+                      <Music2 className="h-3.5 w-3.5 shrink-0" />
+                      <span className="truncate font-medium">{active.artist}</span>
+                    </Link>
+                  )}
                   <div className="flex items-center gap-2 shrink-0">
                     {active.genre && (
                       <span className="rounded-full border border-white/20 bg-white/10 px-2 py-0.5 text-[10px] font-medium text-white/70">
@@ -493,7 +548,7 @@ export function PlayScreen({
                     <span className="text-[10px]">Queue</span>
                   </button>
                 )}
-                {isAuthenticated && (
+                {!isLocal && isAuthenticated && (
                   <button
                     type="button"
                     onClick={handleDownload}
@@ -505,7 +560,7 @@ export function PlayScreen({
                     <span className="text-[10px]">Download</span>
                   </button>
                 )}
-                {(active && !isTrackDownloaded(active.id)) ? (
+                {!isLocal && ((active && !isTrackDownloaded(active.id)) ? (
                   <button
                     type="button"
                     onClick={handleSaveOffline}
@@ -528,25 +583,38 @@ export function PlayScreen({
                     <CloudDownload className="h-5 w-5" />
                     <span className="text-[10px]">Saved Offline</span>
                   </button>
+                ))}
+                {!isLocal && (
+                  <button
+                    type="button"
+                    onClick={handleShare}
+                    className="flex flex-col items-center gap-1.5 text-white/60 transition hover:text-white"
+                    data-testid="button-play-screen-share"
+                  >
+                    <Share2 className="h-5 w-5" />
+                    <span className="text-[10px]">Share</span>
+                  </button>
                 )}
-                <button
-                  type="button"
-                  onClick={handleShare}
-                  className="flex flex-col items-center gap-1.5 text-white/60 transition hover:text-white"
-                  data-testid="button-play-screen-share"
-                >
-                  <Share2 className="h-5 w-5" />
-                  <span className="text-[10px]">Share</span>
-                </button>
-                <Link
-                  href={`/artist/${active.artistSlug}`}
-                  onClick={onClose}
-                  className="flex flex-col items-center gap-1.5 text-white/60 transition hover:text-white"
-                  data-testid="link-play-screen-artist-page"
-                >
-                  <ExternalLink className="h-5 w-5" />
-                  <span className="text-[10px]">Artist page</span>
-                </Link>
+                {!isLocal && (
+                  <Link
+                    href={`/artist/${active.artistSlug}`}
+                    onClick={onClose}
+                    className="flex flex-col items-center gap-1.5 text-white/60 transition hover:text-white"
+                    data-testid="link-play-screen-artist-page"
+                  >
+                    <ExternalLink className="h-5 w-5" />
+                    <span className="text-[10px]">Artist page</span>
+                  </Link>
+                )}
+                {isLocal && (
+                  <div
+                    className="flex flex-col items-center gap-1.5 text-white/40"
+                    data-testid="text-play-screen-local-file"
+                  >
+                    <Music2 className="h-5 w-5" />
+                    <span className="text-[10px]">On this device</span>
+                  </div>
+                )}
               </div>
             </div>
 
@@ -576,15 +644,21 @@ export function PlayScreen({
                 <ChevronDown className="h-5 w-5" />
               </button>
               <div className="text-xs font-semibold uppercase tracking-widest text-white/50">Now Playing</div>
-              <button
-                type="button"
-                onClick={onLike}
-                disabled={isLiking}
-                className="flex h-10 w-10 items-center justify-center rounded-full bg-white/10 text-white transition hover:bg-white/20 disabled:opacity-50"
-                aria-label={isLiked ? "Unlike" : "Like"}
-              >
-                <Heart className={cn("h-5 w-5 transition-colors", isLiked ? "fill-rose-500 text-rose-500" : "text-white")} />
-              </button>
+              {isLocal ? (
+                <span className="rounded-full border border-white/15 bg-white/10 px-3 py-1 text-[10px] font-semibold uppercase tracking-wider text-white/70">
+                  Local
+                </span>
+              ) : (
+                <button
+                  type="button"
+                  onClick={onLike}
+                  disabled={isLiking}
+                  className="flex h-10 w-10 items-center justify-center rounded-full bg-white/10 text-white transition hover:bg-white/20 disabled:opacity-50"
+                  aria-label={isLiked ? "Unlike" : "Like"}
+                >
+                  <Heart className={cn("h-5 w-5 transition-colors", isLiked ? "fill-rose-500 text-rose-500" : "text-white")} />
+                </button>
+              )}
             </div>
 
             {/* Main two-column body */}
@@ -603,7 +677,7 @@ export function PlayScreen({
                     !hasCover && gradient,
                   )}
                 >
-                  {hasCover && <img src={active.coverUrl} alt={`${active.title} cover`} className="h-full w-full object-cover" />}
+                  {hasCover && <img src={coverUrl} alt={`${active.title} cover`} className="h-full w-full object-cover" />}
                   {!hasCover && (
                     <div className="flex h-full w-full items-center justify-center">
                       <Music2 className="h-28 w-28 text-white/30" />
@@ -618,15 +692,25 @@ export function PlayScreen({
                   </h1>
                   {/* Artist name + Repeat + Genre (inline) */}
                   <div className="mt-2 flex items-center justify-between gap-2">
-                    <Link
-                      href={`/artist/${active.artistSlug}`}
-                      onClick={onClose}
-                      className="flex items-center gap-1.5 text-sm text-white/70 hover:text-white transition-colors min-w-0"
-                      data-testid="link-play-screen-artist-desktop"
-                    >
-                      <Music2 className="h-3.5 w-3.5 shrink-0" />
-                      <span className="truncate font-medium">{active.artist}</span>
-                    </Link>
+                    {isLocal ? (
+                      <div
+                        className="flex min-w-0 items-center gap-1.5 text-sm text-white/70"
+                        data-testid="text-play-screen-artist-local-desktop"
+                      >
+                        <Music2 className="h-3.5 w-3.5 shrink-0" />
+                        <span className="truncate font-medium">{active.artist}</span>
+                      </div>
+                    ) : (
+                      <Link
+                        href={`/artist/${active.artistSlug}`}
+                        onClick={onClose}
+                        className="flex items-center gap-1.5 text-sm text-white/70 hover:text-white transition-colors min-w-0"
+                        data-testid="link-play-screen-artist-desktop"
+                      >
+                        <Music2 className="h-3.5 w-3.5 shrink-0" />
+                        <span className="truncate font-medium">{active.artist}</span>
+                      </Link>
+                    )}
                     <div className="flex items-center gap-2 shrink-0">
                       {active.genre && (
                         <span className="rounded-full border border-white/20 bg-white/10 px-2 py-0.5 text-[10px] font-medium text-white/70">
@@ -707,7 +791,7 @@ export function PlayScreen({
                         Queue
                       </button>
                     )}
-                    {isAuthenticated && (
+                    {!isLocal && isAuthenticated && (
                       <button
                         type="button"
                         onClick={handleDownload}
@@ -719,7 +803,7 @@ export function PlayScreen({
                         Download
                       </button>
                     )}
-                    {active && isTrackDownloaded(active.id) ? (
+                    {!isLocal && (active && isTrackDownloaded(active.id) ? (
                       <button
                         type="button"
                         disabled
@@ -740,25 +824,38 @@ export function PlayScreen({
                         <CloudDownload className="h-3.5 w-3.5" />
                         {isSavingOffline ? "Saving..." : !isOnline ? "Offline" : "Save Offline"}
                       </button>
+                    ))}
+                    {!isLocal && (
+                      <button
+                        type="button"
+                        onClick={handleShare}
+                        className="flex items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-3 py-1.5 text-xs text-white/70 transition hover:bg-white/20 hover:text-white"
+                        data-testid="button-play-screen-share-desktop"
+                      >
+                        <Share2 className="h-3.5 w-3.5" />
+                        Share
+                      </button>
                     )}
-                    <button
-                      type="button"
-                      onClick={handleShare}
-                      className="flex items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-3 py-1.5 text-xs text-white/70 transition hover:bg-white/20 hover:text-white"
-                      data-testid="button-play-screen-share-desktop"
-                    >
-                      <Share2 className="h-3.5 w-3.5" />
-                      Share
-                    </button>
-                    <Link
-                      href={`/artist/${active.artistSlug}`}
-                      onClick={onClose}
-                      className="flex items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-3 py-1.5 text-xs text-white/70 transition hover:bg-white/20 hover:text-white"
-                      data-testid="link-play-screen-artist-page-desktop"
-                    >
-                      <ExternalLink className="h-3.5 w-3.5" />
-                      Artist page
-                    </Link>
+                    {!isLocal && (
+                      <Link
+                        href={`/artist/${active.artistSlug}`}
+                        onClick={onClose}
+                        className="flex items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-3 py-1.5 text-xs text-white/70 transition hover:bg-white/20 hover:text-white"
+                        data-testid="link-play-screen-artist-page-desktop"
+                      >
+                        <ExternalLink className="h-3.5 w-3.5" />
+                        Artist page
+                      </Link>
+                    )}
+                    {isLocal && (
+                      <span
+                        className="flex items-center gap-1.5 rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-xs text-white/40"
+                        data-testid="text-play-screen-local-file-desktop"
+                      >
+                        <Music2 className="h-3.5 w-3.5" />
+                        On this device
+                      </span>
+                    )}
                   </div>
                 </div>
               </div>
@@ -814,6 +911,8 @@ export function PlayScreen({
 
                   <div className="mx-10 h-px bg-white/10" />
 
+                  {!isLocal && (
+                    <>
                   {/* About Artist */}
                   <section className="px-10 py-6">
                     <h2 className="mb-4 text-xs font-semibold uppercase tracking-widest text-white/50">About the Artist</h2>
@@ -888,6 +987,19 @@ export function PlayScreen({
                       <p className="text-sm text-white/40 italic">No other tracks available.</p>
                     )}
                   </section>
+                    </>
+                  )}
+
+                  {isLocal && (
+                    <section className="px-10 py-6">
+                      <h2 className="mb-4 text-xs font-semibold uppercase tracking-widest text-white/50">Local file</h2>
+                      <p className="text-sm leading-relaxed text-white/60">
+                        This track is stored on this device. Playback works offline;
+                        likes, sharing, and artist pages are available after it is
+                        published online.
+                      </p>
+                    </section>
+                  )}
 
                 </div>
               </div>
@@ -903,6 +1015,7 @@ function MoreTrackRow({ track, onClose, onPlayTrack }: { track: Track; onClose: 
   const { active, playTrack: ctxPlayTrack } = usePlayer();
   const isActive = active?.id === track.id;
   const playTrack = onPlayTrack ?? ctxPlayTrack;
+  const coverUrl = useTrackCover(track);
 
   const handlePlay = () => {
     playTrack(track);
@@ -920,10 +1033,10 @@ function MoreTrackRow({ track, onClose, onPlayTrack }: { track: Track; onClose: 
     >
       <div className={cn(
         "relative h-11 w-11 shrink-0 overflow-hidden rounded-xl border border-white/10",
-        !track.coverUrl && "bg-gradient-to-br",
-        !track.coverUrl && (track.coverGradient || "from-emerald-500/40 to-fuchsia-500/30"),
+        !coverUrl && "bg-gradient-to-br",
+        !coverUrl && (track.coverGradient || "from-emerald-500/40 to-fuchsia-500/30"),
       )}>
-        {track.coverUrl && <img src={track.coverUrl} alt="" className="h-full w-full object-cover" />}
+        {coverUrl && <img src={coverUrl} alt="" className="h-full w-full object-cover" />}
         {isActive && (
           <div className="absolute inset-0 flex items-center justify-center bg-black/40">
             <Music2 className="h-4 w-4 text-white" />

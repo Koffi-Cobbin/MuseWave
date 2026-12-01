@@ -5,6 +5,8 @@ import type { Track } from "@shared/schema";
 
 interface UseMediaSessionOptions {
   active: Track | null;
+  /** Resolved cover (local/downloaded blob URL or network URL). */
+  coverUrl?: string;
   isPlaying: boolean;
   currentTime: number;
   duration: number;
@@ -45,6 +47,7 @@ interface UseMediaSessionOptions {
  */
 export function useMediaSession({
   active,
+  coverUrl,
   isPlaying,
   currentTime,
   duration,
@@ -82,11 +85,13 @@ export function useMediaSession({
     }
 
     const artwork: MediaImage[] = [];
-    if (active.coverUrl) {
-      // iOS requires absolute HTTPS URLs for artwork
-      const src = active.coverUrl.startsWith("http")
-        ? active.coverUrl
-        : `${window.location.origin}${active.coverUrl}`;
+    const resolvedCover = coverUrl ?? active.coverUrl;
+    if (resolvedCover) {
+      // iOS requires absolute HTTPS URLs for artwork. Blob/data URLs are
+      // already absolute and must not be prefixed with the page origin.
+      const src = /^(https?:|blob:|data:)/i.test(resolvedCover)
+        ? resolvedCover
+        : `${window.location.origin}${resolvedCover}`;
       (["96x96", "128x128", "192x192", "256x256", "384x384", "512x512"] as const).forEach(
         (sizes) => artwork.push({ src, sizes }),
       );
@@ -98,7 +103,7 @@ export function useMediaSession({
       album:  (active as any).album ?? "",
       artwork,
     });
-  }, [active]);
+  }, [active, coverUrl]);
 
   // ── 2. Playback state ─────────────────────────────────────────────────────
   useEffect(() => {
