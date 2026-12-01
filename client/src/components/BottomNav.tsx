@@ -240,7 +240,7 @@ export default function BottomNav() {
                 href={it.href}
                 data-testid={it.testId}
                 className={cn(
-                  "flex flex-col items-center gap-1 rounded-xl px-3 py-2 transition-all",
+                  "flex flex-col items-center gap-1 rounded-xl px-2 py-2 transition-all",
                   active ? "text-foreground" : "text-muted-foreground"
                 )}
                 style={{ minWidth: 56, minHeight: 56 }}
@@ -258,7 +258,7 @@ export default function BottomNav() {
                     )}
                   </div>
                 </div>
-                <span className="text-xs font-medium">{it.label}</span>
+                <span className="whitespace-nowrap text-xs font-medium">{it.label}</span>
               </Link>
             );
           })}
@@ -267,13 +267,13 @@ export default function BottomNav() {
             type="button"
             onClick={() => setAccountOpen(true)}
             data-testid="button-toggle-account"
-            className="flex flex-col items-center gap-1 rounded-xl px-3 py-2 text-muted-foreground transition-all"
+            className="flex flex-col items-center gap-1 rounded-xl px-2 py-2 text-muted-foreground transition-all"
             style={{ minWidth: 56, minHeight: 56 }}
           >
             <div className="flex h-9 w-9 items-center justify-center rounded-xl">
               <UserIcon className="h-5 w-5" />
             </div>
-            <span className="text-xs font-medium">{isAuthenticated ? "Account" : "Log in"}</span>
+            <span className="whitespace-nowrap text-xs font-medium">{isAuthenticated ? "Account" : "Log in"}</span>
           </button>
         </div>
       </nav>
