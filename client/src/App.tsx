@@ -16,6 +16,7 @@ import NotFound from "@/pages/not-found";
 import Home from "@/pages/home";
 import Downloads from "@/pages/downloads";
 import Library from "@/pages/library";
+import LocalPlaylistDetail from "@/pages/local-playlist-detail";
 import Upload from "./pages/upload";
 import Artist from "./pages/artist";
 import Discover from "./pages/discover";
@@ -52,6 +53,7 @@ function Router() {
         <Route path="/playlists/link/:token" component={SharedPlaylist} />
         <Route path="/playlists/:id" component={PlaylistDetail} />
         <Route path="/downloads" component={Downloads} />
+        <Route path="/library/playlists/:id" component={LocalPlaylistDetail} />
         <Route path="/library" component={Library} />
         <Route path="/albums" component={MyAlbums} />
         <Route path="/albums/:id" component={AlbumDetail} />

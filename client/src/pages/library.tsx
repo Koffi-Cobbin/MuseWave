@@ -9,7 +9,7 @@
  */
 
 import { useMemo, useState } from "react";
-import { Link } from "wouter";
+import { Link, useLocation } from "wouter";
 import {
   ArrowLeft,
   HardDrive,
@@ -17,6 +17,7 @@ import {
   ListMusic,
   Music2,
   Play,
+  Plus,
   Search,
 } from "lucide-react";
 import { usePlayer } from "@/contexts/player-context";
@@ -24,6 +25,8 @@ import { useLocalLibrary } from "@/contexts/local-library-context";
 import { ImportButton } from "@/components/library/ImportButton";
 import { ImportDropZone } from "@/components/library/ImportDropZone";
 import { ImportProgressList } from "@/components/library/ImportProgressList";
+import { LocalPlaylistCard } from "@/components/library/LocalPlaylistCard";
+import { LocalPlaylistDialog } from "@/components/library/LocalPlaylistDialog";
 import { LocalTrackRow } from "@/components/library/LocalTrackRow";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -70,10 +73,15 @@ export default function Library() {
     toPlayerTrack,
   } = useLocalLibrary();
   const { playQueue } = usePlayer();
+  const [location, setLocation] = useLocation();
 
-  const [tab, setTab] = useState<LibraryTab>("tracks");
+  const [tab, setTab] = useState<LibraryTab>(() => {
+    const query = new URLSearchParams(location.split("?")[1] ?? "");
+    return query.get("tab") === "playlists" ? "playlists" : "tracks";
+  });
   const [search, setSearch] = useState("");
   const [sort, setSort] = useState<TrackSort>("custom");
+  const [createPlaylistOpen, setCreatePlaylistOpen] = useState(false);
 
   const normalizedSearch = search.trim().toLowerCase();
 
@@ -131,13 +139,11 @@ export default function Library() {
     playQueue(filteredTracks.map(toPlayerTrack), index);
   };
 
-  const handlePlayPlaylist = (trackIds: string[]) => {
-    const byId = new Map(tracks.map((track) => [track.id, track]));
-    const queue = trackIds
-      .map((id) => byId.get(id))
-      .filter((track): track is LocalTrackMeta => Boolean(track))
-      .map(toPlayerTrack);
-    if (queue.length > 0) playQueue(queue, 0);
+  const handleTabChange = (nextTab: LibraryTab) => {
+    setTab(nextTab);
+    if (location.includes("?tab=playlists")) {
+      setLocation("/library");
+    }
   };
 
   return (
@@ -271,7 +277,7 @@ export default function Library() {
         <div className="mb-4 flex items-center gap-1 rounded-xl border border-white/10 bg-white/4 p-1">
           <button
             type="button"
-            onClick={() => setTab("tracks")}
+            onClick={() => handleTabChange("tracks")}
             className={cn(
               "flex flex-1 items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition",
               tab === "tracks"
@@ -288,7 +294,7 @@ export default function Library() {
           </button>
           <button
             type="button"
-            onClick={() => setTab("playlists")}
+            onClick={() => handleTabChange("playlists")}
             className={cn(
               "flex flex-1 items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition",
               tab === "playlists"
@@ -401,7 +407,7 @@ export default function Library() {
           </>
         ) : (
           <>
-            {filteredPlaylists.length === 0 ? (
+            {playlists.length === 0 ? (
               <div className="glass noise rounded-2xl border border-white/10 p-10 text-center">
                 <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl border border-white/10 bg-gradient-to-br from-fuchsia-400/20 to-emerald-500/10">
                   <ListMusic className="h-8 w-8 text-muted-foreground/60" />
@@ -410,67 +416,63 @@ export default function Library() {
                   No local playlists yet
                 </h2>
                 <p className="mx-auto max-w-xs text-sm text-muted-foreground">
-                  Local playlist creation and drag-to-reorder arrive in the next
-                  phase. Your imported tracks are ready to play now.
+                  Build device-only playlists from your imported tracks. They
+                  work offline and never leave this browser.
                 </p>
+                <Button
+                  className="mt-5 glow"
+                  onClick={() => setCreatePlaylistOpen(true)}
+                  data-testid="button-create-first-local-playlist"
+                >
+                  <Plus className="mr-2 h-4 w-4" />
+                  Create playlist
+                </Button>
+              </div>
+            ) : filteredPlaylists.length === 0 ? (
+              <div className="glass noise rounded-2xl border border-white/10 p-8 text-center text-sm text-muted-foreground">
+                No local playlists match “{search}”.
               </div>
             ) : (
-              <div className="grid gap-3 sm:grid-cols-2">
-                {filteredPlaylists.map((playlist, index) => {
-                  const trackCount = playlist.trackIds.length;
-                  return (
-                    <div
+              <>
+                <div className="mb-3 flex items-center justify-between">
+                  <p className="text-sm text-muted-foreground">
+                    {filteredPlaylists.length} playlist
+                    {filteredPlaylists.length !== 1 ? "s" : ""}
+                    {search ? " matching" : ""}
+                  </p>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="border-white/10"
+                    onClick={() => setCreatePlaylistOpen(true)}
+                    data-testid="button-create-local-playlist"
+                  >
+                    <Plus className="mr-1 h-3.5 w-3.5" />
+                    New playlist
+                  </Button>
+                </div>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  {filteredPlaylists.map((playlist, index) => (
+                    <LocalPlaylistCard
                       key={playlist.id}
-                      className="glass noise rounded-2xl border border-white/10 p-4"
-                      data-testid={`card-local-playlist-${playlist.id}`}
-                    >
-                      <div className="flex items-start gap-3">
-                        <div
-                          className={cn(
-                            "flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br text-white/80",
-                            index % 3 === 0
-                              ? "from-emerald-500/40 to-cyan-500/20"
-                              : index % 3 === 1
-                                ? "from-fuchsia-500/40 to-purple-500/20"
-                                : "from-amber-500/40 to-orange-500/20",
-                          )}
-                        >
-                          <ListMusic className="h-6 w-6" />
-                        </div>
-                        <div className="min-w-0 flex-1">
-                          <p className="truncate font-semibold">
-                            {playlist.name}
-                          </p>
-                          <p className="text-xs text-muted-foreground">
-                            {trackCount} track{trackCount !== 1 ? "s" : ""} ·
-                            local
-                          </p>
-                        </div>
-                      </div>
-                      {playlist.description && (
-                        <p className="mt-3 line-clamp-2 text-xs text-muted-foreground">
-                          {playlist.description}
-                        </p>
-                      )}
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        className="mt-4 w-full border-white/10"
-                        disabled={trackCount === 0}
-                        onClick={() => handlePlayPlaylist(playlist.trackIds)}
-                        data-testid={`button-play-local-playlist-${playlist.id}`}
-                      >
-                        <Play className="mr-1 h-3.5 w-3.5 fill-current" />
-                        Play playlist
-                      </Button>
-                    </div>
-                  );
-                })}
-              </div>
+                      playlist={playlist}
+                      accentIndex={index}
+                    />
+                  ))}
+                </div>
+              </>
             )}
           </>
         )}
       </div>
+
+      <LocalPlaylistDialog
+        open={createPlaylistOpen}
+        onOpenChange={setCreatePlaylistOpen}
+        onSaved={(playlist) =>
+          setLocation(`/library/playlists/${playlist.id}`)
+        }
+      />
     </div>
   );
 }
