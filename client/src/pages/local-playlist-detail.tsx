@@ -350,7 +350,7 @@ export default function LocalPlaylistDetailPage() {
 
   return (
     <div className="flex min-h-screen flex-col bg-[radial-gradient(100vw_60vh_at_20%_0%,rgba(16,185,129,0.16),transparent_60%),radial-gradient(90vw_70vh_at_80%_10%,rgba(168,85,247,0.12),transparent_62%)]">
-      <div className="mx-auto w-full max-w-3xl px-2 py-4 pb-44 sm:px-4 sm:py-6 sm:pb-36 lg:py-8 lg:pb-8">
+      <div className="mx-auto w-full max-w-3xl px-2 py-4 pb-44 sm:px-4 sm:py-6 sm:pb-44 lg:py-8 lg:pb-32">
         <Link href="/library?tab=playlists">
           <Button
             variant="outline"
