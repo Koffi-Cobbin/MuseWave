@@ -1026,7 +1026,7 @@ function PlayerBar() {
             exit={{ opacity: 0, y: -4, scale: 0.95 }}
             transition={{ duration: 0.15 }}
             className="fixed left-1/2 z-50 -translate-x-1/2 pointer-events-none"
-            style={{ bottom: "calc(var(--bottom-nav-h, 64px) + 88px)" }}
+            style={{ bottom: "calc(var(--bottom-nav-h, 80px) + 88px)" }}
             aria-live="polite"
             aria-label={shortcutHint}
           >
@@ -1072,7 +1072,7 @@ function PlayerBar() {
                   exit={{ scale: 0.7, opacity: 0, y: 12, x: "-50%" }}
                   transition={{ type: "spring", stiffness: 420, damping: 32 }}
                   className="fixed z-30 lg:hidden flex items-center gap-2 rounded-full border border-white/15 bg-background/90 px-3 py-1.5 backdrop-blur-xl shadow-lg shadow-black/30 cursor-pointer"
-                  style={{ bottom: "calc(var(--bottom-nav-h, 64px) + env(safe-area-inset-bottom, 0px) + 10px)", left: "50%" }}
+                  style={{ bottom: "calc(var(--bottom-nav-h, 80px) + env(safe-area-inset-bottom, 0px) + 10px)", left: "50%" }}
                   data-testid="button-player-pill"
                   aria-label="Restore player"
                 >
@@ -1105,7 +1105,7 @@ function PlayerBar() {
                   exit={{ y: 80, opacity: 0 }}
                   transition={{ type: "spring", stiffness: 380, damping: 36 }}
                   className="fixed inset-x-0 z-30 lg:hidden"
-                  style={{ bottom: "calc(var(--bottom-nav-h, 64px) + env(safe-area-inset-bottom, 0px))" }}
+                  style={{ bottom: "calc(var(--bottom-nav-h, 80px) + env(safe-area-inset-bottom, 0px))" }}
                 >
                   {!isOnline && (
                     <div className="flex items-center justify-center gap-1.5 bg-amber-500/15 py-1 text-[10px] text-amber-400">
