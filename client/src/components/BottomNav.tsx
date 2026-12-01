@@ -68,6 +68,14 @@ function AccountSheet({
                     </div>
                   </Link>
                   <Separator className="opacity-20" />
+                  <Link href="/playlists" onClick={onClose} className="block" data-testid="link-account-playlists">
+                    <div className="flex items-center gap-3 rounded-xl px-3 py-3 transition hover:bg-white/8">
+                      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/5">
+                        <Music className="h-5 w-5 text-muted-foreground" />
+                      </div>
+                      <span className="text-base font-medium">My Playlists</span>
+                    </div>
+                  </Link>
                   <Link href="/tracks" onClick={onClose} className="block" data-testid="link-account-my-tracks">
                     <div className="flex items-center gap-3 rounded-xl px-3 py-3 transition hover:bg-white/8">
                       <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/5">
@@ -196,7 +204,6 @@ export default function BottomNav() {
     { href: "/discover", label: "Discover", icon: Compass, testId: "link-nav-discover" },
     { href: "/library", label: "Library", icon: Library, testId: "link-nav-library" },
     { href: "/upload", label: "Upload", icon: UploadCloud, testId: "link-nav-upload" },
-    ...(isAuthenticated ? [{ href: "/playlists", label: "Playlists", icon: Music, testId: "link-nav-playlists" }] : []),
   ];
 
   return (
