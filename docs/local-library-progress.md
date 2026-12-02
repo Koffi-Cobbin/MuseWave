@@ -326,3 +326,70 @@ npm run build   → client + server build succeeded
 - Phase 6 should use the existing `publish_jobs` queue for durable single-track and playlist pushes, including retry/backoff and partial-failure resume.
 - Playlist push must preserve `trackIds` order and update playlist publish state.
 - Phase 7 should add keyboard-accessible reorder controls and multi-tab refresh for local playlists.
+
+---
+
+## Phase 6 — Playlist push + durable queue ✅
+
+**Goal**: Publish local playlists in order and make every push durable across reloads, offline periods, and transient failures.
+
+### Deliverables
+
+| File | Action |
+|---|---|
+| `client/src/lib/offlineDb.ts` | **Edited** — `PublishJobOptions` and optional job options |
+| `client/src/lib/localLibraryStorage.ts` | **Edited** — queue options, active-job dedupe, failed-job re-arm |
+| `client/src/lib/pushOnline.ts` | **Edited** — playlist push, track preflight, remote-playlist resume, 10 MB guard in the push path |
+| `client/src/lib/publishQueue.ts` | **Created** — serialized runner, retry/backoff, error classification, stale-job recovery |
+| `client/src/lib/publishQueue.test.ts` | **Created** — runner, retry, permanent/auth failures, max attempts, stale recovery |
+| `client/src/lib/pushOnline.test.ts` | **Edited** — playlist order, resume, preflight, oversized, already-published tests |
+| `client/src/contexts/local-library-context.tsx` | **Edited** — queue state/actions, startup/online/auth triggers, retry timer, pause/resume |
+| `client/src/components/library/PushDialog.tsx` | **Edited** — “Queue for later” and offline queueing |
+| `client/src/components/library/PushPlaylistDialog.tsx` | **Created** — playlist push/queue dialog with visibility and preflight |
+| `client/src/components/library/PublishQueuePanel.tsx` | **Created** — queue status, pause/resume, retry, cancel |
+| `client/src/components/library/LocalPlaylistCard.tsx` | **Edited** — playlist push action and publish badge |
+| `client/src/pages/local-playlist-detail.tsx` | **Edited** — playlist push action |
+| `client/src/pages/library.tsx` | **Edited** — mounts the publish queue panel |
+
+### Behavior
+
+1. Push jobs are stored in `publish_jobs` and survive reloads. The runner processes **one job at a time**.
+2. Queue triggers: app startup, `online`, authentication becoming available, and explicit push/queue actions.
+3. Retry delays are `5s → 15s → 60s → 5m → 15m`, with a maximum of 5 attempts. `401` stops for sign-in, other `4xx` failures are permanent, and network/`5xx`/`429` failures retry.
+4. Failed jobs expose **Retry** and **Cancel**. Pausing the queue is persisted under `museWavePublishQueuePaused`; resume restarts the runner.
+5. Interrupted `running` jobs become **Needs verification** instead of silently retrying an upload that may already have completed.
+6. Playlist push publishes tracks in `trackIds` order first, creates the remote playlist, then adds any missing tracks in order. `remotePlaylistId` is saved immediately after creation so retries resume rather than duplicate.
+7. Already-published tracks reuse their `remoteTrackId`; already-added remote playlist tracks are skipped on retry.
+8. Queueing is allowed offline; **Push now** still requires a connection. The local playlist, tracks, and audio blobs are never removed by publishing.
+
+### Key decisions
+
+- **Playlist creation happens after track preflight and track publishing.** A missing or oversized track fails before a remote playlist is created.
+- **The remote playlist ID is the resume token.** It is written as soon as creation succeeds.
+- **The queue runner is framework-free.** React only supplies auth/online state and triggers; retry logic is testable in isolation.
+- **Add-track order is trusted in Phase 6.** The backend appends in request order; an explicit reorder verification call is left for hardening if real-world order differs.
+- **A failed job is re-armed instead of duplicated** when the same item is queued again.
+
+### Verification
+
+```
+npm test        → 65 passed (15 new Phase 6 queue/playlist tests)
+npm run check   → only the 7 pre-existing errors in artist.tsx, dashboard.tsx, verify-email.tsx
+npm run build   → client + server build succeeded
+```
+
+### Manual smoke checks
+
+- Queue a track while offline, reconnect, and confirm the queue panel processes it and the row becomes Published.
+- Queue a playlist while offline; reconnect and confirm tracks publish first, then the playlist appears in `/playlists/:id`.
+- Pause the queue, queue another item, and confirm it waits; resume and confirm it processes.
+- Cancel a pending job and confirm the item returns to Local without losing its local files.
+- Reload with a pending job and confirm the queue resumes.
+- Force a failed push (for example, go offline mid-request) and confirm Retry is available.
+- Confirm the local track/playlist still plays offline after publishing.
+
+### Notes for next phases
+
+- Phase 7 should add keyboard-accessible reorder controls, multi-tab refresh/queue coordination, and a regression pass over downloads, online playback, the player queue, and the upload page.
+- Consider `BroadcastChannel` for local library and publish-job changes across tabs.
+- Add quota/eviction messaging and iOS private-browsing guidance.

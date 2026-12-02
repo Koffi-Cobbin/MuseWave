@@ -19,6 +19,7 @@ import {
   type LocalTrackMeta,
   type LocalTrackRecord,
   type PublishJob,
+  type PublishJobOptions,
   type PublishJobStatus,
   type PublishState,
 } from "./offlineDb";
@@ -504,12 +505,41 @@ export async function removeTrackFromLocalPlaylist(
 export interface CreatePublishJobInput {
   kind: "track" | "playlist";
   localId: string;
+  options?: PublishJobOptions;
 }
 
 export async function createPublishJob(
   input: CreatePublishJobInput,
 ): Promise<PublishJob> {
   const db = await getDb();
+
+  // Reuse an active job for the same item instead of stacking duplicates.
+  const active = [
+    ...(await db.getAllFromIndex("publish_jobs", "by_status", "pending")),
+    ...(await db.getAllFromIndex("publish_jobs", "by_status", "running")),
+  ].find(
+    (job) => job.kind === input.kind && job.localId === input.localId,
+  );
+  if (active) return active;
+
+  // Re-arm a failed job instead of stacking a second one for the same item.
+  const failed = (
+    await db.getAllFromIndex("publish_jobs", "by_status", "failed")
+  ).find((job) => job.kind === input.kind && job.localId === input.localId);
+  if (failed) {
+    const next: PublishJob = {
+      ...failed,
+      status: "pending",
+      attempts: 0,
+      nextAttemptAt: undefined,
+      lastError: undefined,
+      options: input.options ?? failed.options,
+      updatedAt: nowIso(),
+    };
+    await db.put("publish_jobs", next);
+    return next;
+  }
+
   const timestamp = nowIso();
   const job: PublishJob = {
     id: randomId("job_"),
@@ -517,6 +547,7 @@ export async function createPublishJob(
     localId: input.localId,
     status: "pending",
     attempts: 0,
+    options: input.options,
     createdAt: timestamp,
     updatedAt: timestamp,
   };

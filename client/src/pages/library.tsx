@@ -28,6 +28,7 @@ import { ImportProgressList } from "@/components/library/ImportProgressList";
 import { LocalPlaylistCard } from "@/components/library/LocalPlaylistCard";
 import { LocalPlaylistDialog } from "@/components/library/LocalPlaylistDialog";
 import { LocalTrackRow } from "@/components/library/LocalTrackRow";
+import { PublishQueuePanel } from "@/components/library/PublishQueuePanel";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
@@ -231,6 +232,8 @@ export default function Library() {
             {secondsToTime(libraryDuration)} total
           </p>
         </div>
+
+        <PublishQueuePanel />
 
         {/* Import */}
         <ImportDropZone

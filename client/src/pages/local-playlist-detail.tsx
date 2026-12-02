@@ -9,6 +9,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useRoute } from "wouter";
 import {
   ArrowLeft,
+  CloudUpload,
   GripVertical,
   ListMusic,
   Loader2,
@@ -32,6 +33,7 @@ import { AddLocalTracksDialog } from "@/components/library/AddLocalTracksDialog"
 import { DeleteLocalPlaylistDialog } from "@/components/library/DeleteLocalPlaylistDialog";
 import { LocalPlaylistDialog } from "@/components/library/LocalPlaylistDialog";
 import { LocalTrackActionsMenu } from "@/components/library/LocalTrackActionsMenu";
+import { PushPlaylistDialog } from "@/components/library/PushPlaylistDialog";
 import { useLocalLibrary } from "@/contexts/local-library-context";
 import { usePlayer } from "@/contexts/player-context";
 import { useTrackCover } from "@/hooks/useTrackCover";
@@ -195,6 +197,7 @@ export default function LocalPlaylistDetailPage() {
   const [editOpen, setEditOpen] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
+  const [pushOpen, setPushOpen] = useState(false);
   const [trackToRemove, setTrackToRemove] = useState<LocalTrackMeta | null>(
     null,
   );
@@ -411,6 +414,21 @@ export default function LocalPlaylistDetailPage() {
           </Button>
           <Button
             variant="outline"
+            onClick={() => setPushOpen(true)}
+            className="border-white/10"
+            data-testid="button-push-local-playlist"
+          >
+            <CloudUpload className="mr-2 h-4 w-4" />
+            {playlist.publish.status === "published"
+              ? "Published"
+              : playlist.publish.status === "queued"
+                ? "Queued"
+                : playlist.publish.status === "uploading"
+                  ? "Publishing…"
+                  : "Push to MuseWave"}
+          </Button>
+          <Button
+            variant="outline"
             onClick={() => setEditOpen(true)}
             className="border-white/10"
             data-testid="button-edit-local-playlist"
@@ -496,6 +514,11 @@ export default function LocalPlaylistDetailPage() {
         playlist={playlist}
         open={editOpen}
         onOpenChange={setEditOpen}
+      />
+      <PushPlaylistDialog
+        playlist={playlist}
+        open={pushOpen}
+        onOpenChange={setPushOpen}
       />
       <AddLocalTracksDialog
         playlist={playlist}

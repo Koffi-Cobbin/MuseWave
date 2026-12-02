@@ -6,13 +6,16 @@
  */
 
 import { API_ENDPOINTS } from "@/lib/apiConfig";
-import { apiRequestFormData } from "@/lib/queryClient";
+import { apiRequestFormData, apiRequestJson } from "@/lib/queryClient";
 import { gradientFromTitle } from "@/lib/coverGradient";
 import {
+  getLocalPlaylist,
   getLocalTrack,
+  updateLocalPlaylistPublish,
   updateLocalTrackPublish,
 } from "@/lib/localLibraryStorage";
 import type {
+  LocalPlaylistRecord,
   LocalTrackMeta,
   LocalTrackRecord,
   PublishState,
@@ -176,6 +179,9 @@ export async function pushLocalTrack(
 ): Promise<PushTrackResult> {
   const record = await deps.loadTrack(trackId);
   if (!record) throw new Error("Track not found in the local library.");
+  if (record.size > MAX_PUSH_BYTES) {
+    throw new Error("File exceeds the 10 MB upload limit.");
+  }
 
   if (record.publish.status === "published" && record.publish.remoteTrackId) {
     return {
@@ -217,6 +223,199 @@ export async function pushLocalTrack(
     const message =
       error instanceof Error ? error.message : "Could not publish this track.";
     await deps.savePublish(trackId, {
+      status: "failed",
+      attempts,
+      lastAttemptAt,
+      error: message,
+    });
+    throw error;
+  }
+}
+
+// ─── Playlist push ──────────────────────────────────────────────────────────
+
+export interface PushPlaylistOptions {
+  userId: string;
+  artist: string;
+  /** Playlist visibility; also used for the pushed tracks. */
+  public: boolean;
+}
+
+export interface PushPlaylistResult {
+  remotePlaylistId: string;
+  playlist: LocalPlaylistRecord;
+}
+
+export interface PushPlaylistDeps {
+  loadPlaylist: (id: string) => Promise<LocalPlaylistRecord | undefined>;
+  loadTrack: (id: string) => Promise<LocalTrackRecord | undefined>;
+  pushTrack: typeof pushLocalTrack;
+  createPlaylist: (body: {
+    name: string;
+    description?: string;
+    public: boolean;
+    trackIds: string[];
+  }) => Promise<{ id?: string }>;
+  getPlaylist: (id: string) => Promise<{ trackIds?: string[] } | undefined>;
+  addTrack: (playlistId: string, trackId: string) => Promise<void>;
+  savePublish: (
+    id: string,
+    patch: Partial<PublishState>,
+  ) => Promise<LocalPlaylistRecord | undefined>;
+}
+
+const DEFAULT_PLAYLIST_DEPS: PushPlaylistDeps = {
+  loadPlaylist: getLocalPlaylist,
+  loadTrack: getLocalTrack,
+  pushTrack: pushLocalTrack,
+  createPlaylist: (body) =>
+    apiRequestJson<{ id?: string }>(
+      "POST",
+      API_ENDPOINTS.playlists.create,
+      body,
+    ),
+  getPlaylist: (id) =>
+    apiRequestJson<{ trackIds?: string[] }>(
+      "GET",
+      API_ENDPOINTS.playlists.byId(id),
+    ),
+  addTrack: async (playlistId, trackId) => {
+    await apiRequestJson(
+      "POST",
+      API_ENDPOINTS.playlists.addTrack(playlistId),
+      { trackId },
+    );
+  },
+  savePublish: updateLocalPlaylistPublish,
+};
+
+function withPlaylistPublish(
+  playlist: LocalPlaylistRecord,
+  patch: Partial<PublishState>,
+): LocalPlaylistRecord {
+  return {
+    ...playlist,
+    publish: { ...playlist.publish, ...patch },
+    updatedAt: new Date().toISOString(),
+  };
+}
+
+/**
+ * Publish a local playlist and its tracks in order.
+ *
+ * Tracks are published first, then the playlist is created. If a previous
+ * attempt created the remote playlist, the saved `remotePlaylistId` is reused
+ * and only missing tracks are added, so retries resume instead of duplicating.
+ */
+export async function pushLocalPlaylist(
+  playlistId: string,
+  options: PushPlaylistOptions,
+  deps: PushPlaylistDeps = DEFAULT_PLAYLIST_DEPS,
+): Promise<PushPlaylistResult> {
+  const playlist = await deps.loadPlaylist(playlistId);
+  if (!playlist) throw new Error("Playlist not found in the local library.");
+  if (playlist.publish.status === "published" && playlist.publish.remotePlaylistId) {
+    return {
+      remotePlaylistId: playlist.publish.remotePlaylistId,
+      playlist,
+    };
+  }
+  if (playlist.trackIds.length === 0) {
+    throw new Error("Add at least one track before publishing this playlist.");
+  }
+
+  const attempts = playlist.publish.attempts + 1;
+  const lastAttemptAt = new Date().toISOString();
+
+  await deps.savePublish(playlistId, {
+    status: "uploading",
+    attempts,
+    lastAttemptAt,
+    error: undefined,
+  });
+
+  try {
+    // Preflight the whole playlist before touching the server.
+    for (const trackId of playlist.trackIds) {
+      const track = await deps.loadTrack(trackId);
+      if (!track) {
+        throw new Error(
+          `A track in "${playlist.name}" is missing from this device.`,
+        );
+      }
+      if (track.size > MAX_PUSH_BYTES) {
+        throw new Error(
+          `"${track.title}" exceeds the 10 MB upload limit.`,
+        );
+      }
+    }
+
+    const visibility = options.public ? "public" : "private";
+    const remoteTrackIds: string[] = [];
+    for (const trackId of playlist.trackIds) {
+      const result = await deps.pushTrack(trackId, {
+        userId: options.userId,
+        artist: options.artist,
+        visibility,
+      });
+      remoteTrackIds.push(result.remoteTrackId);
+    }
+
+    let remotePlaylistId = playlist.publish.remotePlaylistId;
+    let current = playlist;
+
+    if (!remotePlaylistId) {
+      const created = await deps.createPlaylist({
+        name: playlist.name,
+        description: playlist.description ?? "",
+        public: options.public,
+        trackIds: [],
+      });
+      if (!created.id) {
+        throw new Error("The server did not return a playlist ID.");
+      }
+      remotePlaylistId = created.id;
+      const createdPatch: Partial<PublishState> = {
+        status: "uploading",
+        remotePlaylistId,
+        attempts,
+        lastAttemptAt,
+        error: undefined,
+      };
+      const updated = await deps.savePublish(playlistId, createdPatch);
+      current = updated ?? withPlaylistPublish(playlist, createdPatch);
+    }
+
+    const remote = await deps.getPlaylist(remotePlaylistId);
+    if (!remote) {
+      throw new Error("Could not read the published playlist.");
+    }
+    const existingTrackIds = new Set(remote.trackIds ?? []);
+    for (const remoteTrackId of remoteTrackIds) {
+      if (existingTrackIds.has(remoteTrackId)) continue;
+      await deps.addTrack(remotePlaylistId, remoteTrackId);
+      existingTrackIds.add(remoteTrackId);
+    }
+
+    const publishedPatch: Partial<PublishState> = {
+      status: "published",
+      remotePlaylistId,
+      attempts,
+      lastAttemptAt,
+      error: undefined,
+    };
+    const updated = await deps.savePublish(playlistId, publishedPatch);
+
+    return {
+      remotePlaylistId,
+      playlist: updated ?? withPlaylistPublish(current, publishedPatch),
+    };
+  } catch (error) {
+    const message =
+      error instanceof Error
+        ? error.message
+        : "Could not publish this playlist.";
+    await deps.savePublish(playlistId, {
       status: "failed",
       attempts,
       lastAttemptAt,

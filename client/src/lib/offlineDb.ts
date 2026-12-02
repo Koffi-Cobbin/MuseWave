@@ -100,7 +100,15 @@ export interface LocalPlaylistRecord {
 
 export type PublishJobStatus = "pending" | "running" | "failed" | "done";
 
-/** Raw value stored in `publish_jobs` (Phase 6 consumes this). */
+/** Options captured when a push is queued so it can run later unchanged. */
+export interface PublishJobOptions {
+  artist?: string;
+  visibility?: "public" | "private";
+  /** Playlist visibility. */
+  public?: boolean;
+}
+
+/** Raw value stored in `publish_jobs`. */
 export interface PublishJob {
   id: string;
   kind: "track" | "playlist";
@@ -109,6 +117,7 @@ export interface PublishJob {
   attempts: number;
   nextAttemptAt?: string;
   lastError?: string;
+  options?: PublishJobOptions;
   createdAt: string;
   updatedAt: string;
 }

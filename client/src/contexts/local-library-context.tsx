@@ -20,19 +20,30 @@ import {
   type ReactNode,
 } from "react";
 import type { Track } from "../../../shared/schema";
-import type { LocalPlaylistRecord, LocalTrackMeta } from "@/lib/offlineDb";
+import type {
+  LocalPlaylistRecord,
+  LocalTrackMeta,
+  PublishJob,
+  PublishJobOptions,
+} from "@/lib/offlineDb";
 import {
   addTracksToLocalPlaylist,
   createLocalPlaylist,
+  createPublishJob,
   deleteLocalPlaylist,
   deleteLocalTrack,
+  deletePublishJob,
   getAllLocalPlaylists,
   getAllLocalTracks,
+  getPublishJobs,
   removeTrackFromLocalPlaylist,
   reorderLocalPlaylist,
   reorderLocalTracks,
   updateLocalPlaylist,
+  updateLocalPlaylistPublish,
   updateLocalTrack,
+  updateLocalTrackPublish,
+  updatePublishJob,
   type LocalPlaylistPatch,
   type LocalTrackPatch,
 } from "@/lib/localLibraryStorage";
@@ -43,6 +54,12 @@ import {
 import { releaseBlobUrl } from "@/lib/blobUrlCache";
 import { useLocalImport } from "@/hooks/useLocalImport";
 import { toPlayerTrack } from "@/lib/localTrackAdapter";
+import { useAuth } from "@/contexts/auth-context";
+import { useOffline } from "@/contexts/offline-context";
+import {
+  recoverStalePublishJobs,
+  runPublishQueue,
+} from "@/lib/publishQueue";
 import type {
   LocalImportProgress,
   LocalImportSummary,
@@ -72,6 +89,23 @@ interface LocalLibraryContextType {
   refresh: () => Promise<void>;
   refreshStorage: () => Promise<void>;
   hasLocalTrack: (id: string) => boolean;
+
+  /** Durable publish queue. */
+  publishJobs: PublishJob[];
+  isPublishQueuePaused: boolean;
+  isPublishQueueRunning: boolean;
+  queueTrackPush: (
+    trackId: string,
+    options: PublishJobOptions,
+  ) => Promise<void>;
+  queuePlaylistPush: (
+    playlistId: string,
+    options: PublishJobOptions,
+  ) => Promise<void>;
+  retryPublishJob: (jobId: string) => Promise<void>;
+  cancelPublishJob: (jobId: string) => Promise<void>;
+  pausePublishQueue: () => void;
+  resumePublishQueue: () => void;
 
   updateTrack: (
     id: string,
@@ -125,6 +159,35 @@ export function LocalLibraryProvider({ children }: { children: ReactNode }) {
   const [storageQuota, setStorageQuota] = useState<number | null>(null);
   const hasLoadedRef = useRef(false);
 
+  const { user, isAuthenticated } = useAuth();
+  const { isOnline } = useOffline();
+  const [publishJobs, setPublishJobs] = useState<PublishJob[]>([]);
+  const [isPublishQueuePaused, setIsPublishQueuePaused] = useState(
+    () => localStorage.getItem("museWavePublishQueuePaused") === "true",
+  );
+  const [isPublishQueueRunning, setIsPublishQueueRunning] = useState(false);
+  const queueRunningRef = useRef(false);
+  const queueRunAgainRef = useRef(false);
+  const queueTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const queuePausedRef = useRef(isPublishQueuePaused);
+  const queueArtist =
+    user?.displayName || user?.display_name || user?.username || "Artist";
+  const queueContextRef = useRef({
+    userId: user?.id ?? "",
+    artist: queueArtist,
+    isOnline,
+    isAuthenticated,
+  });
+  const runQueueRef = useRef<(() => Promise<void>) | null>(null);
+
+  queuePausedRef.current = isPublishQueuePaused;
+  queueContextRef.current = {
+    userId: user?.id ?? "",
+    artist: queueArtist,
+    isOnline,
+    isAuthenticated,
+  };
+
   const refreshStorage = useCallback(async () => {
     const info = await getStorageInfo();
     setStorageUsed(info.used);
@@ -153,6 +216,91 @@ export function LocalLibraryProvider({ children }: { children: ReactNode }) {
       setIsLoading(false);
     }
   }, []);
+
+  const refreshPublishJobs = useCallback(async () => {
+    const jobs = await getPublishJobs();
+    setPublishJobs(jobs);
+    return jobs;
+  }, []);
+
+  const runQueue = useCallback(async () => {
+    if (queueRunningRef.current) {
+      queueRunAgainRef.current = true;
+      return;
+    }
+
+    const context = queueContextRef.current;
+    if (
+      queuePausedRef.current ||
+      !context.isOnline ||
+      !context.isAuthenticated ||
+      !context.userId
+    ) {
+      return;
+    }
+
+    if (queueTimerRef.current) {
+      clearTimeout(queueTimerRef.current);
+      queueTimerRef.current = null;
+    }
+
+    queueRunningRef.current = true;
+    setIsPublishQueueRunning(true);
+
+    try {
+      const summary = await runPublishQueue({
+        ...context,
+        shouldContinue: () =>
+          !queuePausedRef.current &&
+          queueContextRef.current.isOnline &&
+          queueContextRef.current.isAuthenticated,
+      });
+      await refreshPublishJobs();
+      await refresh();
+
+      if (summary.nextAttemptAt) {
+        const delay = Math.max(1000, summary.nextAttemptAt - Date.now());
+        queueTimerRef.current = setTimeout(() => {
+          queueTimerRef.current = null;
+          void runQueueRef.current?.();
+        }, delay);
+      }
+    } catch (queueError) {
+      console.error("[publishQueue] run failed", queueError);
+    } finally {
+      queueRunningRef.current = false;
+      setIsPublishQueueRunning(false);
+      if (queueRunAgainRef.current) {
+        queueRunAgainRef.current = false;
+        void runQueueRef.current?.();
+      }
+    }
+  }, [refresh, refreshPublishJobs]);
+
+  useEffect(() => {
+    runQueueRef.current = runQueue;
+  }, [runQueue]);
+
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      await recoverStalePublishJobs();
+      if (cancelled) return;
+      await refreshPublishJobs();
+      if (!cancelled) void runQueueRef.current?.();
+    })();
+    return () => {
+      cancelled = true;
+      if (queueTimerRef.current) {
+        clearTimeout(queueTimerRef.current);
+        queueTimerRef.current = null;
+      }
+    };
+  }, [refreshPublishJobs]);
+
+  useEffect(() => {
+    if (!isPublishQueuePaused) void runQueueRef.current?.();
+  }, [isAuthenticated, isOnline, isPublishQueuePaused, user?.id]);
 
   const {
     items: importItems,
@@ -209,9 +357,9 @@ export function LocalLibraryProvider({ children }: { children: ReactNode }) {
       await deleteLocalTrack(id);
       // The audio URL may still be held by a playing/preloading element.
       releaseBlobUrl(id);
-      await Promise.all([refresh(), refreshStorage()]);
+      await Promise.all([refresh(), refreshStorage(), refreshPublishJobs()]);
     },
-    [refresh, refreshStorage],
+    [refresh, refreshPublishJobs, refreshStorage],
   );
 
   const reorderTracks = useCallback(
@@ -243,9 +391,9 @@ export function LocalLibraryProvider({ children }: { children: ReactNode }) {
   const deletePlaylist = useCallback(
     async (id: string) => {
       await deleteLocalPlaylist(id);
-      await refresh();
+      await Promise.all([refresh(), refreshPublishJobs()]);
     },
-    [refresh],
+    [refresh, refreshPublishJobs],
   );
 
   const addTracksToPlaylist = useCallback(
@@ -275,6 +423,103 @@ export function LocalLibraryProvider({ children }: { children: ReactNode }) {
     [refresh],
   );
 
+  const queueTrackPush = useCallback(
+    async (trackId: string, options: PublishJobOptions) => {
+      await createPublishJob({
+        kind: "track",
+        localId: trackId,
+        options,
+      });
+      await updateLocalTrackPublish(trackId, {
+        status: "queued",
+        error: undefined,
+      });
+      await Promise.all([refreshPublishJobs(), refresh()]);
+      void runQueueRef.current?.();
+    },
+    [refresh, refreshPublishJobs],
+  );
+
+  const queuePlaylistPush = useCallback(
+    async (playlistId: string, options: PublishJobOptions) => {
+      await createPublishJob({
+        kind: "playlist",
+        localId: playlistId,
+        options,
+      });
+      await updateLocalPlaylistPublish(playlistId, {
+        status: "queued",
+        error: undefined,
+      });
+      await Promise.all([refreshPublishJobs(), refresh()]);
+      void runQueueRef.current?.();
+    },
+    [refresh, refreshPublishJobs],
+  );
+
+  const retryPublishJob = useCallback(
+    async (jobId: string) => {
+      const job = publishJobs.find((item) => item.id === jobId);
+      if (!job) return;
+      await updatePublishJob(jobId, {
+        status: "pending",
+        nextAttemptAt: undefined,
+        lastError: undefined,
+      });
+      if (job.kind === "track") {
+        await updateLocalTrackPublish(job.localId, {
+          status: "queued",
+          error: undefined,
+        });
+      } else {
+        await updateLocalPlaylistPublish(job.localId, {
+          status: "queued",
+          error: undefined,
+        });
+      }
+      await Promise.all([refreshPublishJobs(), refresh()]);
+      void runQueueRef.current?.();
+    },
+    [publishJobs, refresh, refreshPublishJobs],
+  );
+
+  const cancelPublishJob = useCallback(
+    async (jobId: string) => {
+      const job = publishJobs.find((item) => item.id === jobId);
+      await deletePublishJob(jobId);
+      if (job) {
+        if (job.kind === "track") {
+          await updateLocalTrackPublish(job.localId, {
+            status: "local",
+            error: undefined,
+          });
+        } else {
+          await updateLocalPlaylistPublish(job.localId, {
+            status: "local",
+            error: undefined,
+          });
+        }
+      }
+      await Promise.all([refreshPublishJobs(), refresh()]);
+    },
+    [publishJobs, refresh, refreshPublishJobs],
+  );
+
+  const pausePublishQueue = useCallback(() => {
+    setIsPublishQueuePaused(true);
+    localStorage.setItem("museWavePublishQueuePaused", "true");
+    if (queueTimerRef.current) {
+      clearTimeout(queueTimerRef.current);
+      queueTimerRef.current = null;
+    }
+  }, []);
+
+  const resumePublishQueue = useCallback(() => {
+    setIsPublishQueuePaused(false);
+    localStorage.removeItem("museWavePublishQueuePaused");
+    void runQueueRef.current?.();
+  }, []);
+
   return (
     <LocalLibraryContext.Provider
       value={{
@@ -294,6 +539,15 @@ export function LocalLibraryProvider({ children }: { children: ReactNode }) {
         refresh,
         refreshStorage,
         hasLocalTrack,
+        publishJobs,
+        isPublishQueuePaused,
+        isPublishQueueRunning,
+        queueTrackPush,
+        queuePlaylistPush,
+        retryPublishJob,
+        cancelPublishJob,
+        pausePublishQueue,
+        resumePublishQueue,
         updateTrack,
         deleteTrack,
         reorderTracks,
