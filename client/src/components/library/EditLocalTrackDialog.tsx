@@ -5,7 +5,7 @@
  * are patched in IndexedDB.
  */
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -17,6 +17,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useLocalLibrary } from "@/contexts/local-library-context";
+import { useGenres } from "@/hooks/use-genres";
 import { useToast } from "@/hooks/use-toast";
 import type { LocalTrackMeta } from "@/lib/offlineDb";
 
@@ -25,6 +26,78 @@ interface EditLocalTrackDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onSaved?: (track: LocalTrackMeta) => void;
+}
+
+function GenreField({
+  value,
+  onChange,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  const { tracks } = useLocalLibrary();
+  const { genres } = useGenres();
+  const [isCustom, setIsCustom] = useState(false);
+
+  const options = useMemo(() => {
+    const byLower = new Map<string, string>();
+    const add = (raw: string | undefined) => {
+      const trimmed = raw?.trim();
+      if (!trimmed || byLower.has(trimmed.toLowerCase())) return;
+      byLower.set(trimmed.toLowerCase(), trimmed);
+    };
+
+    for (const genre of genres) add(genre);
+    for (const track of tracks) add(track.genre);
+    add(value);
+
+    return Array.from(byLower.values()).sort((a, b) =>
+      a.localeCompare(b, undefined, { sensitivity: "base" }),
+    );
+  }, [genres, tracks, value]);
+
+  const handleChange = (next: string) => {
+    if (next === "__new__") {
+      setIsCustom(true);
+      onChange("");
+      return;
+    }
+    setIsCustom(false);
+    onChange(next);
+  };
+
+  return (
+    <div className="grid gap-1.5">
+      <Label htmlFor="local-edit-genre">Genre</Label>
+      <select
+        id="local-edit-genre"
+        value={isCustom ? "__new__" : value}
+        onChange={(event) => handleChange(event.target.value)}
+        className="h-9 w-full rounded-lg border border-white/10 bg-background px-3 text-sm text-foreground outline-none focus:border-primary/50"
+        data-testid="input-local-edit-genre"
+      >
+        <option value="">No genre</option>
+        {options.map((option) => (
+          <option key={option} value={option}>
+            {option}
+          </option>
+        ))}
+        <option value="__new__">Add new genre…</option>
+      </select>
+      {isCustom && (
+        <Input
+          value={value}
+          onChange={(event) => onChange(event.target.value)}
+          placeholder="Type a new genre"
+          autoFocus
+          data-testid="input-local-edit-genre-custom"
+        />
+      )}
+      <p className="text-[11px] text-muted-foreground">
+        Choose an existing genre or add a new one.
+      </p>
+    </div>
+  );
 }
 
 export function EditLocalTrackDialog({
@@ -49,7 +122,15 @@ export function EditLocalTrackDialog({
     setAlbum(track.album ?? "");
     setGenre(track.genre ?? "");
     setYear(track.year ?? "");
-  }, [open, track.id, track.title, track.artist, track.album, track.genre, track.year]);
+  }, [
+    open,
+    track.id,
+    track.title,
+    track.artist,
+    track.album,
+    track.genre,
+    track.year,
+  ]);
 
   const handleSave = async () => {
     if (!title.trim() || !artist.trim()) {
@@ -142,16 +223,7 @@ export function EditLocalTrackDialog({
             </div>
           </div>
 
-          <div className="grid gap-1.5">
-            <Label htmlFor="local-edit-genre">Genre</Label>
-            <Input
-              id="local-edit-genre"
-              value={genre}
-              onChange={(event) => setGenre(event.target.value)}
-              placeholder="Optional"
-              data-testid="input-local-edit-genre"
-            />
-          </div>
+          <GenreField value={genre} onChange={setGenre} />
         </div>
 
         <div className="flex justify-end gap-2 pt-2">
