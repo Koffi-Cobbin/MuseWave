@@ -16,6 +16,13 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { useLocalLibrary } from "@/contexts/local-library-context";
 import { useGenres } from "@/hooks/use-genres";
 import { useToast } from "@/hooks/use-toast";
@@ -27,6 +34,9 @@ interface EditLocalTrackDialogProps {
   onOpenChange: (open: boolean) => void;
   onSaved?: (track: LocalTrackMeta) => void;
 }
+
+const NO_GENRE_VALUE = "__no_genre__";
+const NEW_GENRE_VALUE = "__new_genre__";
 
 function GenreField({
   value,
@@ -43,7 +53,14 @@ function GenreField({
     const byLower = new Map<string, string>();
     const add = (raw: string | undefined) => {
       const trimmed = raw?.trim();
-      if (!trimmed || byLower.has(trimmed.toLowerCase())) return;
+      if (
+        !trimmed ||
+        trimmed === NO_GENRE_VALUE ||
+        trimmed === NEW_GENRE_VALUE ||
+        byLower.has(trimmed.toLowerCase())
+      ) {
+        return;
+      }
       byLower.set(trimmed.toLowerCase(), trimmed);
     };
 
@@ -57,8 +74,13 @@ function GenreField({
   }, [genres, tracks, value]);
 
   const handleChange = (next: string) => {
-    if (next === "__new__") {
+    if (next === NEW_GENRE_VALUE) {
       setIsCustom(true);
+      onChange("");
+      return;
+    }
+    if (next === NO_GENRE_VALUE) {
+      setIsCustom(false);
       onChange("");
       return;
     }
@@ -69,21 +91,31 @@ function GenreField({
   return (
     <div className="grid gap-1.5">
       <Label htmlFor="local-edit-genre">Genre</Label>
-      <select
-        id="local-edit-genre"
-        value={isCustom ? "__new__" : value}
-        onChange={(event) => handleChange(event.target.value)}
-        className="h-9 w-full rounded-lg border border-white/10 bg-background px-3 text-sm text-foreground outline-none focus:border-primary/50"
-        data-testid="input-local-edit-genre"
+      <Select
+        value={value || (isCustom ? NEW_GENRE_VALUE : NO_GENRE_VALUE)}
+        onValueChange={handleChange}
       >
-        <option value="">No genre</option>
-        {options.map((option) => (
-          <option key={option} value={option}>
-            {option}
-          </option>
-        ))}
-        <option value="__new__">Add new genre…</option>
-      </select>
+        <SelectTrigger
+          id="local-edit-genre"
+          data-testid="input-local-edit-genre"
+        >
+          <SelectValue placeholder="No genre" />
+        </SelectTrigger>
+        <SelectContent
+          style={{
+            maxHeight:
+              "min(23.625rem, var(--radix-select-content-available-height))",
+          }}
+        >
+          <SelectItem value={NO_GENRE_VALUE}>No genre</SelectItem>
+          <SelectItem value={NEW_GENRE_VALUE}>Add new genre…</SelectItem>
+          {options.map((option) => (
+            <SelectItem key={option} value={option}>
+              {option}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
       {isCustom && (
         <Input
           value={value}
