@@ -15,7 +15,7 @@
 ## Screenshots
 
 <p align="center">
-  <img src="public/assets/homepage.png" alt="MuseWave Homepage" width="700" />
+  <img src="MuseWave.png" alt="MuseWave Homepage" width="700" />
 </p>
 
 ---
