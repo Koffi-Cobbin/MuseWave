@@ -1,12 +1,18 @@
 import "fake-indexeddb/auto";
 import { describe, expect, it, vi } from "vitest";
-import type { LocalTrackRecord, PublishState } from "./offlineDb";
+import type {
+  LocalPlaylistRecord,
+  LocalTrackRecord,
+  PublishState,
+} from "./offlineDb";
 import {
   buildPushTrackFormData,
   getPushBlockReason,
   MAX_PUSH_BYTES,
+  pushLocalPlaylist,
   pushLocalTrack,
   slugifyArtist,
+  type PushPlaylistDeps,
   type PushTrackDeps,
 } from "./pushOnline";
 
@@ -32,6 +38,22 @@ function makeRecord(
     addedAt: "2026-01-01T00:00:00.000Z",
     updatedAt: "2026-01-01T00:00:00.000Z",
     order: 0,
+    publish: { status: "local", attempts: 0 },
+    ...overrides,
+  };
+}
+
+function makePlaylist(
+  overrides: Partial<LocalPlaylistRecord> = {},
+): LocalPlaylistRecord {
+  return {
+    id: "localpl_test",
+    name: "Test Playlist",
+    description: "A local playlist",
+    trackIds: ["local_a", "local_b"],
+    coverBlob: null,
+    createdAt: "2026-01-01T00:00:00.000Z",
+    updatedAt: "2026-01-01T00:00:00.000Z",
     publish: { status: "local", attempts: 0 },
     ...overrides,
   };
@@ -211,5 +233,175 @@ describe("pushLocalTrack", () => {
         upload: vi.fn(async () => ({ id: "remote_new" })),
       }),
     ).rejects.toThrow("Track not found");
+  });
+});
+
+describe("pushLocalPlaylist", () => {
+  const playlistOptions = {
+    userId: "user_1",
+    artist: "Push Artist",
+    public: false,
+  };
+
+  function makeDeps(
+    playlist: LocalPlaylistRecord,
+    records: Record<string, LocalTrackRecord>,
+  ) {
+    const savePublish = vi.fn(
+      async (_id: string, patch: Partial<PublishState>) => ({
+        ...playlist,
+        publish: { ...playlist.publish, ...patch },
+      }),
+    );
+    const pushTrack = vi.fn(async (id: string) => {
+      const { blob: _blob, ...meta } = records[id];
+      return {
+        remoteTrackId: `remote_${id}`,
+        track: meta,
+      };
+    });
+    const createPlaylist = vi.fn(async () => ({ id: "remote_pl_1" }));
+    const getPlaylist = vi.fn(async () => ({ trackIds: [] as string[] }));
+    const addTrack = vi.fn(async () => undefined);
+
+    const deps: PushPlaylistDeps = {
+      loadPlaylist: async () => playlist,
+      loadTrack: async (id) => records[id],
+      pushTrack: pushTrack as unknown as PushPlaylistDeps["pushTrack"],
+      createPlaylist,
+      getPlaylist,
+      addTrack,
+      savePublish,
+    };
+
+    return {
+      deps,
+      savePublish,
+      pushTrack,
+      createPlaylist,
+      getPlaylist,
+      addTrack,
+    };
+  }
+
+  it("pushes tracks in order, creates the playlist, and adds each track", async () => {
+    const playlist = makePlaylist();
+    const records = {
+      local_a: makeRecord({ id: "local_a", title: "A" }),
+      local_b: makeRecord({ id: "local_b", title: "B" }),
+    };
+    const { deps, pushTrack, createPlaylist, addTrack, savePublish } =
+      makeDeps(playlist, records);
+
+    const result = await pushLocalPlaylist(
+      playlist.id,
+      playlistOptions,
+      deps,
+    );
+
+    expect(pushTrack.mock.calls.map(([id]) => id)).toEqual([
+      "local_a",
+      "local_b",
+    ]);
+    expect(createPlaylist).toHaveBeenCalledWith({
+      name: "Test Playlist",
+      description: "A local playlist",
+      public: false,
+      trackIds: [],
+    });
+    expect(addTrack.mock.calls).toEqual([
+      ["remote_pl_1", "remote_local_a"],
+      ["remote_pl_1", "remote_local_b"],
+    ]);
+    expect(result.remotePlaylistId).toBe("remote_pl_1");
+    expect(savePublish.mock.calls[savePublish.mock.calls.length - 1][1]).toMatchObject({
+      status: "published",
+      remotePlaylistId: "remote_pl_1",
+    });
+  });
+
+  it("resumes an existing remote playlist and skips tracks already added", async () => {
+    const playlist = makePlaylist({
+      publish: {
+        status: "failed",
+        attempts: 1,
+        remotePlaylistId: "remote_pl_1",
+      },
+    });
+    const records = {
+      local_a: makeRecord({ id: "local_a", title: "A" }),
+      local_b: makeRecord({ id: "local_b", title: "B" }),
+    };
+    const { deps, createPlaylist, getPlaylist, addTrack } = makeDeps(
+      playlist,
+      records,
+    );
+    getPlaylist.mockResolvedValue({ trackIds: ["remote_local_a"] });
+
+    const result = await pushLocalPlaylist(
+      playlist.id,
+      playlistOptions,
+      deps,
+    );
+
+    expect(createPlaylist).not.toHaveBeenCalled();
+    expect(addTrack.mock.calls).toEqual([
+      ["remote_pl_1", "remote_local_b"],
+    ]);
+    expect(result.remotePlaylistId).toBe("remote_pl_1");
+  });
+
+  it("preflights the playlist before pushing any track", async () => {
+    const playlist = makePlaylist();
+    const records = {
+      local_a: makeRecord({ id: "local_a", title: "A" }),
+    };
+    const { deps, pushTrack, createPlaylist } = makeDeps(playlist, records);
+
+    await expect(
+      pushLocalPlaylist(playlist.id, playlistOptions, deps),
+    ).rejects.toThrow("missing from this device");
+
+    expect(pushTrack).not.toHaveBeenCalled();
+    expect(createPlaylist).not.toHaveBeenCalled();
+  });
+
+  it("rejects an oversized track before creating the playlist", async () => {
+    const playlist = makePlaylist({ trackIds: ["local_a"] });
+    const records = {
+      local_a: makeRecord({
+        id: "local_a",
+        size: MAX_PUSH_BYTES + 1,
+      }),
+    };
+    const { deps, pushTrack, createPlaylist } = makeDeps(playlist, records);
+
+    await expect(
+      pushLocalPlaylist(playlist.id, playlistOptions, deps),
+    ).rejects.toThrow("10 MB");
+
+    expect(pushTrack).not.toHaveBeenCalled();
+    expect(createPlaylist).not.toHaveBeenCalled();
+  });
+
+  it("returns the existing remote playlist without republishing", async () => {
+    const playlist = makePlaylist({
+      publish: {
+        status: "published",
+        attempts: 1,
+        remotePlaylistId: "remote_pl_existing",
+      },
+    });
+    const { deps, pushTrack, createPlaylist } = makeDeps(playlist, {});
+
+    const result = await pushLocalPlaylist(
+      playlist.id,
+      playlistOptions,
+      deps,
+    );
+
+    expect(result.remotePlaylistId).toBe("remote_pl_existing");
+    expect(pushTrack).not.toHaveBeenCalled();
+    expect(createPlaylist).not.toHaveBeenCalled();
   });
 });

@@ -9,6 +9,7 @@ import { useMemo, useState } from "react";
 import { Link } from "wouter";
 import {
   ArrowRight,
+  CloudUpload,
   ListMusic,
   MoreVertical,
   Pencil,
@@ -25,6 +26,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { DeleteLocalPlaylistDialog } from "@/components/library/DeleteLocalPlaylistDialog";
 import { LocalPlaylistDialog } from "@/components/library/LocalPlaylistDialog";
+import { PushPlaylistDialog } from "@/components/library/PushPlaylistDialog";
 import { useLocalLibrary } from "@/contexts/local-library-context";
 import { usePlayer } from "@/contexts/player-context";
 import { cn, secondsToTime } from "@/lib/utils";
@@ -37,6 +39,37 @@ interface LocalPlaylistCardProps {
   className?: string;
 }
 
+function getPlaylistPublishBadge(
+  status: LocalPlaylistRecord["publish"]["status"],
+) {
+  switch (status) {
+    case "queued":
+      return {
+        label: "Queued",
+        className: "border-amber-400/20 bg-amber-400/10 text-amber-300",
+      };
+    case "uploading":
+      return {
+        label: "Publishing",
+        className: "border-sky-400/20 bg-sky-400/10 text-sky-300",
+      };
+    case "failed":
+      return {
+        label: "Failed",
+        className:
+          "border-destructive/30 bg-destructive/10 text-destructive",
+      };
+    case "published":
+      return {
+        label: "Published",
+        className:
+          "border-emerald-400/20 bg-emerald-400/10 text-emerald-300",
+      };
+    default:
+      return null;
+  }
+}
+
 export function LocalPlaylistCard({
   playlist,
   accentIndex = 0,
@@ -46,6 +79,7 @@ export function LocalPlaylistCard({
   const { playQueue } = usePlayer();
   const [editOpen, setEditOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
+  const [pushOpen, setPushOpen] = useState(false);
 
   const playlistTracks = useMemo(() => {
     const byId = new Map(tracks.map((track) => [track.id, track]));
@@ -58,6 +92,7 @@ export function LocalPlaylistCard({
     () => playlistTracks.reduce((sum, track) => sum + track.duration, 0),
     [playlistTracks],
   );
+  const publishBadge = getPlaylistPublishBadge(playlist.publish.status);
 
   const handlePlay = () => {
     if (playlistTracks.length === 0) return;
@@ -102,11 +137,23 @@ export function LocalPlaylistCard({
           >
             {playlist.name}
           </Link>
-          <p className="text-xs text-muted-foreground">
-            {playlistTracks.length} track
-            {playlistTracks.length !== 1 ? "s" : ""}
-            {totalDuration > 0 && ` · ${secondsToTime(totalDuration)}`}
-          </p>
+          <div className="flex min-w-0 items-center gap-1.5">
+            <p className="truncate text-xs text-muted-foreground">
+              {playlistTracks.length} track
+              {playlistTracks.length !== 1 ? "s" : ""}
+              {totalDuration > 0 && ` · ${secondsToTime(totalDuration)}`}
+            </p>
+            {publishBadge && (
+              <span
+                className={cn(
+                  "shrink-0 rounded-full border px-1.5 py-0.5 text-[9px] font-medium leading-none",
+                  publishBadge.className,
+                )}
+              >
+                {publishBadge.label}
+              </span>
+            )}
+          </div>
         </div>
 
         <DropdownMenu>
@@ -121,7 +168,17 @@ export function LocalPlaylistCard({
               <MoreVertical className="h-4 w-4" />
             </Button>
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-44">
+          <DropdownMenuContent align="end" className="w-48">
+            <DropdownMenuItem onClick={() => setPushOpen(true)}>
+              <CloudUpload className="mr-2 h-3.5 w-3.5 text-muted-foreground" />
+              {playlist.publish.status === "published"
+                ? "Published"
+                : playlist.publish.status === "queued"
+                  ? "Queued"
+                  : playlist.publish.status === "uploading"
+                    ? "Publishing…"
+                    : "Push to MuseWave"}
+            </DropdownMenuItem>
             <DropdownMenuItem onClick={() => setEditOpen(true)}>
               <Pencil className="mr-2 h-3.5 w-3.5 text-muted-foreground" />
               Edit details
@@ -168,6 +225,11 @@ export function LocalPlaylistCard({
         playlist={playlist}
         open={editOpen}
         onOpenChange={setEditOpen}
+      />
+      <PushPlaylistDialog
+        playlist={playlist}
+        open={pushOpen}
+        onOpenChange={setPushOpen}
       />
       <DeleteLocalPlaylistDialog
         playlist={playlist}

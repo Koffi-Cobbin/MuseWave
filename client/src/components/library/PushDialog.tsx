@@ -53,7 +53,7 @@ export function PushDialog({
 }: PushDialogProps) {
   const { user, isAuthenticated } = useAuth();
   const { isOnline } = useOffline();
-  const { refresh } = useLocalLibrary();
+  const { refresh, queueTrackPush } = useLocalLibrary();
   const { toast } = useToast();
 
   const defaultArtist = useMemo(
@@ -68,6 +68,7 @@ export function PushDialog({
   const [artist, setArtist] = useState(defaultArtist);
   const [visibility, setVisibility] = useState<Visibility>("private");
   const [isPushing, setIsPushing] = useState(false);
+  const [isQueuing, setIsQueuing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [publishedId, setPublishedId] = useState<string | null>(
     track.publish.remoteTrackId ?? null,
@@ -89,19 +90,26 @@ export function PushDialog({
 
   const isPublished =
     !!publishedId || track.publish.status === "published";
-  const blockReason = getPushBlockReason({
+  const pushBlockReason = getPushBlockReason({
     isAuthenticated,
     isOnline,
     size: track.size,
     status: track.publish.status,
   });
+  const queueBlockReason = getPushBlockReason({
+    isAuthenticated,
+    isOnline: true,
+    size: track.size,
+    status: track.publish.status,
+  });
+  const formDisabled = isPushing || isQueuing || !!queueBlockReason;
 
   const handlePush = async () => {
     if (!user) {
       setError("Sign in to publish this track.");
       return;
     }
-    if (blockReason) return;
+    if (pushBlockReason) return;
 
     const trimmedArtist = artist.trim();
     if (!trimmedArtist) {
@@ -133,6 +141,42 @@ export function PushDialog({
       );
     } finally {
       setIsPushing(false);
+    }
+  };
+
+  const handleQueue = async () => {
+    if (!user) {
+      setError("Sign in to publish this track.");
+      return;
+    }
+    if (queueBlockReason) return;
+
+    const trimmedArtist = artist.trim();
+    if (!trimmedArtist) {
+      setError("Artist name is required.");
+      return;
+    }
+
+    setIsQueuing(true);
+    setError(null);
+    try {
+      await queueTrackPush(track.id, {
+        artist: trimmedArtist,
+        visibility,
+      });
+      toast({
+        title: "Queued for publishing",
+        description: "This track will publish when you're online.",
+      });
+      onOpenChange(false);
+    } catch (queueError) {
+      setError(
+        queueError instanceof Error
+          ? queueError.message
+          : "Could not queue this track. Please try again.",
+      );
+    } finally {
+      setIsQueuing(false);
     }
   };
 
@@ -189,11 +233,16 @@ export function PushDialog({
             </div>
           ) : (
             <>
-              {blockReason && (
+              {queueBlockReason ? (
                 <p className="rounded-lg border border-amber-400/20 bg-amber-400/5 px-3 py-2 text-xs text-amber-200">
-                  {blockReason}
+                  {queueBlockReason}
                 </p>
-              )}
+              ) : !isOnline ? (
+                <p className="rounded-lg border border-amber-400/20 bg-amber-400/5 px-3 py-2 text-xs text-amber-200">
+                  You're offline. Queue this track and it will publish when you
+                  reconnect.
+                </p>
+              ) : null}
 
               <div className="grid gap-1.5">
                 <Label htmlFor="local-push-artist">Artist name</Label>
@@ -202,7 +251,7 @@ export function PushDialog({
                   value={artist}
                   onChange={(event) => setArtist(event.target.value)}
                   placeholder="Artist name"
-                  disabled={isPushing || !!blockReason}
+                  disabled={formDisabled}
                   data-testid="input-local-push-artist"
                 />
                 <p className="text-[10px] text-muted-foreground">
@@ -217,7 +266,7 @@ export function PushDialog({
                     type="button"
                     onClick={() => setVisibility("private")}
                     aria-pressed={visibility === "private"}
-                    disabled={isPushing || !!blockReason}
+                    disabled={formDisabled}
                     className={cn(
                       "flex items-center gap-2 rounded-xl border px-3 py-2 text-left text-xs transition",
                       visibility === "private"
@@ -238,7 +287,7 @@ export function PushDialog({
                     type="button"
                     onClick={() => setVisibility("public")}
                     aria-pressed={visibility === "public"}
-                    disabled={isPushing || !!blockReason}
+                    disabled={formDisabled}
                     className={cn(
                       "flex items-center gap-2 rounded-xl border px-3 py-2 text-left text-xs transition",
                       visibility === "public"
@@ -271,28 +320,45 @@ export function PushDialog({
           <Button
             variant="outline"
             onClick={() => onOpenChange(false)}
-            disabled={isPushing}
+            disabled={isPushing || isQueuing}
           >
             {isPublished ? "Close" : "Cancel"}
           </Button>
           {!isPublished && (
-            <Button
-              onClick={handlePush}
-              disabled={isPushing || !!blockReason}
-              data-testid="button-confirm-local-push"
-            >
-              {isPushing ? (
-                <>
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                  Publishing…
-                </>
-              ) : (
-                <>
-                  <CloudUpload className="mr-2 h-4 w-4" />
-                  Push now
-                </>
-              )}
-            </Button>
+            <>
+              <Button
+                variant="outline"
+                onClick={handleQueue}
+                disabled={isPushing || isQueuing || !!queueBlockReason}
+                data-testid="button-queue-local-push"
+              >
+                {isQueuing ? (
+                  <>
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    Queuing…
+                  </>
+                ) : (
+                  "Queue for later"
+                )}
+              </Button>
+              <Button
+                onClick={handlePush}
+                disabled={isPushing || isQueuing || !!pushBlockReason}
+                data-testid="button-confirm-local-push"
+              >
+                {isPushing ? (
+                  <>
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    Publishing…
+                  </>
+                ) : (
+                  <>
+                    <CloudUpload className="mr-2 h-4 w-4" />
+                    Push now
+                  </>
+                )}
+              </Button>
+            </>
           )}
         </div>
       </DialogContent>
