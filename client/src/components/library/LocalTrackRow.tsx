@@ -21,6 +21,41 @@ interface LocalTrackRowProps {
   onTrackUpdated?: (track: LocalTrackMeta) => void;
 }
 
+function getPublishBadge(publish: LocalTrackMeta["publish"]) {
+  switch (publish.status) {
+    case "queued":
+      return {
+        label: "Queued",
+        className: "border-amber-400/20 bg-amber-400/10 text-amber-300",
+        title: "Waiting to publish",
+      };
+    case "uploading":
+      return {
+        label: "Publishing",
+        className: "border-sky-400/20 bg-sky-400/10 text-sky-300",
+        title: "Publishing to MuseWave",
+      };
+    case "failed":
+      return {
+        label: "Failed",
+        className:
+          "border-destructive/30 bg-destructive/10 text-destructive",
+        title: publish.error ?? "Publish failed",
+      };
+    case "published":
+      return {
+        label: "Published",
+        className:
+          "border-emerald-400/20 bg-emerald-400/10 text-emerald-300",
+        title: publish.remoteTrackId
+          ? `Remote track ID: ${publish.remoteTrackId}`
+          : "Published to MuseWave",
+      };
+    default:
+      return null;
+  }
+}
+
 export function LocalTrackRow({
   track,
   index,
@@ -33,6 +68,7 @@ export function LocalTrackRow({
   const playerTrack = toPlayerTrack(track);
   const coverUrl = useTrackCover(playerTrack);
   const isActive = active?.id === track.id;
+  const publishBadge = getPublishBadge(track.publish);
 
   return (
     <div
@@ -76,14 +112,27 @@ export function LocalTrackRow({
 
       {/* Info */}
       <div className="min-w-0 flex-1">
-        <p
-          className={cn(
-            "truncate text-sm font-medium",
-            isActive && "text-primary",
+        <div className="flex min-w-0 items-center gap-1.5">
+          <p
+            className={cn(
+              "min-w-0 flex-1 truncate text-sm font-medium",
+              isActive && "text-primary",
+            )}
+          >
+            {track.title}
+          </p>
+          {publishBadge && (
+            <span
+              title={publishBadge.title}
+              className={cn(
+                "shrink-0 rounded-full border px-1.5 py-0.5 text-[9px] font-medium leading-none",
+                publishBadge.className,
+              )}
+            >
+              {publishBadge.label}
+            </span>
           )}
-        >
-          {track.title}
-        </p>
+        </div>
         <p className="truncate text-xs text-muted-foreground">
           {track.artist}
           {track.album ? ` · ${track.album}` : ""}

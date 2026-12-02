@@ -7,7 +7,14 @@
  */
 
 import { useState } from "react";
-import { MoreVertical, ListEnd, ListOrdered, Pencil, Trash2 } from "lucide-react";
+import {
+  CloudUpload,
+  MoreVertical,
+  ListEnd,
+  ListOrdered,
+  Pencil,
+  Trash2,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -27,8 +34,12 @@ import {
 } from "@/components/ui/alert-dialog";
 import { usePlayer } from "@/contexts/player-context";
 import { useLocalLibrary } from "@/contexts/local-library-context";
+import { useAuth } from "@/contexts/auth-context";
+import { useOffline } from "@/contexts/offline-context";
 import { useToast } from "@/hooks/use-toast";
 import { EditLocalTrackDialog } from "@/components/library/EditLocalTrackDialog";
+import { PushDialog } from "@/components/library/PushDialog";
+import { getPushBlockReason } from "@/lib/pushOnline";
 import type { LocalTrackMeta } from "@/lib/offlineDb";
 
 interface LocalTrackActionsMenuProps {
@@ -48,11 +59,23 @@ export function LocalTrackActionsMenu({
 }: LocalTrackActionsMenuProps) {
   const { insertNext, addToQueue } = usePlayer();
   const { deleteTrack, toPlayerTrack } = useLocalLibrary();
+  const { isAuthenticated } = useAuth();
+  const { isOnline } = useOffline();
   const { toast } = useToast();
   const playerTrack = toPlayerTrack(track);
   const [editOpen, setEditOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
+  const [pushOpen, setPushOpen] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
+
+  const pushBlockReason = getPushBlockReason({
+    isAuthenticated,
+    isOnline,
+    size: track.size,
+    status: track.publish.status,
+  });
+  const canOpenPushDialog =
+    track.publish.status === "published" || !pushBlockReason;
 
   const handleDelete = async () => {
     setIsDeleting(true);
@@ -114,6 +137,17 @@ export function LocalTrackActionsMenu({
           <DropdownMenuSeparator />
 
           <DropdownMenuItem
+            disabled={!canOpenPushDialog}
+            onClick={() => setPushOpen(true)}
+            data-testid={`menu-local-push-${track.id}`}
+          >
+            <CloudUpload className="mr-2 h-3.5 w-3.5 text-muted-foreground" />
+            {pushBlockReason ?? "Push to MuseWave"}
+          </DropdownMenuItem>
+
+          <DropdownMenuSeparator />
+
+          <DropdownMenuItem
             onClick={() => setEditOpen(true)}
             data-testid={`menu-local-edit-${track.id}`}
           >
@@ -136,6 +170,13 @@ export function LocalTrackActionsMenu({
         open={editOpen}
         onOpenChange={setEditOpen}
         onSaved={onTrackUpdated}
+      />
+
+      <PushDialog
+        track={track}
+        open={pushOpen}
+        onOpenChange={setPushOpen}
+        onPublished={onTrackUpdated}
       />
 
       <AlertDialog open={deleteOpen} onOpenChange={setDeleteOpen}>
