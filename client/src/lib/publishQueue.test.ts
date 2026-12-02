@@ -233,7 +233,11 @@ describe("runPublishQueue", () => {
 
 describe("recoverStalePublishJobs", () => {
   it("turns interrupted running jobs into needs-verification failures", async () => {
-    const job = makeJob({ status: "running", attempts: 1 });
+    const job = makeJob({
+      status: "running",
+      attempts: 1,
+      updatedAt: "2025-12-31T23:59:00.000Z",
+    });
     const { deps, updateJob, markNeedsVerification } = makeDeps([job]);
 
     const recovered = await recoverStalePublishJobs(deps);
@@ -247,5 +251,20 @@ describe("recoverStalePublishJobs", () => {
       }),
     );
     expect(markNeedsVerification).toHaveBeenCalledWith(job);
+  });
+
+  it("leaves a recently started running job alone", async () => {
+    const job = makeJob({
+      status: "running",
+      attempts: 1,
+      updatedAt: "2026-01-01T00:00:00.000Z",
+    });
+    const { deps, updateJob, markNeedsVerification } = makeDeps([job]);
+
+    const recovered = await recoverStalePublishJobs(deps);
+
+    expect(recovered).toBe(0);
+    expect(updateJob).not.toHaveBeenCalled();
+    expect(markNeedsVerification).not.toHaveBeenCalled();
   });
 });

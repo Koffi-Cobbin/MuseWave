@@ -57,6 +57,7 @@ interface LocalPlaylistTrackRowProps {
   onTouchStart: () => void;
   onTouchMove: (event: React.TouchEvent) => void;
   onTouchEnd: () => void;
+  onReorderKeyDown: (event: React.KeyboardEvent<HTMLElement>) => void;
   toPlayerTrack: (track: LocalTrackMeta) => Track;
 }
 
@@ -75,6 +76,7 @@ function LocalPlaylistTrackRow({
   onTouchStart,
   onTouchMove,
   onTouchEnd,
+  onReorderKeyDown,
   toPlayerTrack,
 }: LocalPlaylistTrackRowProps) {
   const coverUrl = useTrackCover(toPlayerTrack(track));
@@ -94,16 +96,21 @@ function LocalPlaylistTrackRow({
       )}
       data-testid={`row-local-playlist-track-${track.id}`}
     >
-      <div
-        className="cursor-grab touch-none select-none text-muted-foreground/30 transition hover:text-muted-foreground active:cursor-grabbing"
-        aria-label={`Reorder ${track.title}`}
+      <span
+        role="button"
+        tabIndex={0}
+        className="cursor-grab touch-none select-none rounded text-muted-foreground/30 transition hover:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 active:cursor-grabbing"
+        aria-label={`Reorder ${track.title}. Use the up and down arrow keys.`}
+        aria-keyshortcuts="ArrowUp ArrowDown"
+        title="Drag to reorder, or use the arrow keys"
+        onKeyDown={onReorderKeyDown}
         onTouchStart={onTouchStart}
         onTouchMove={onTouchMove}
         onTouchEnd={onTouchEnd}
         data-testid={`drag-handle-local-track-${track.id}`}
       >
         <GripVertical className="h-4 w-4" />
-      </div>
+      </span>
 
       <button
         type="button"
@@ -255,6 +262,16 @@ export default function LocalPlaylistDetailPage() {
       setIsSavingOrder(false);
       setOptimisticIds(null);
     }
+  };
+
+  const handleReorderKeyDown = async (
+    event: React.KeyboardEvent<HTMLElement>,
+    index: number,
+  ) => {
+    if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
+    event.preventDefault();
+    const nextIndex = event.key === "ArrowUp" ? index - 1 : index + 1;
+    await performReorder(index, nextIndex);
   };
 
   const handleDrop = async (event: React.DragEvent) => {
@@ -495,6 +512,9 @@ export default function LocalPlaylistDetailPage() {
                   }}
                   onTouchMove={handleTouchMove}
                   onTouchEnd={handleTouchEnd}
+                  onReorderKeyDown={(event) =>
+                    void handleReorderKeyDown(event, index)
+                  }
                   toPlayerTrack={toPlayerTrack}
                 />
               </div>

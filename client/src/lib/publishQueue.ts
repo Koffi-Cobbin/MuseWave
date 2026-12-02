@@ -23,6 +23,9 @@ import {
 
 export const MAX_PUBLISH_ATTEMPTS = 5;
 export const RETRY_DELAYS_MS = [5_000, 15_000, 60_000, 300_000, 900_000];
+/** A running job younger than this may still be active in another tab. */
+export const STALE_RUNNING_MS = 30_000;
+const RUNNING_HEARTBEAT_MS = 10_000;
 
 export type PublishErrorKind = "retry" | "permanent" | "auth";
 
@@ -119,10 +122,18 @@ const DEFAULT_DEPS: PublishQueueDeps = {
 
 /** Convert interrupted `running` jobs into explicit verification failures. */
 export async function recoverStalePublishJobs(
-  deps: Pick<PublishQueueDeps, "getJobs" | "updateJob" | "markNeedsVerification"> = DEFAULT_DEPS,
+  deps: Pick<
+    PublishQueueDeps,
+    "getJobs" | "updateJob" | "markNeedsVerification" | "now"
+  > = DEFAULT_DEPS,
 ): Promise<number> {
   const jobs = await deps.getJobs();
-  const stale = jobs.filter((job) => job.status === "running");
+  const now = deps.now().getTime();
+  const stale = jobs.filter(
+    (job) =>
+      job.status === "running" &&
+      now - Date.parse(job.updatedAt) > STALE_RUNNING_MS,
+  );
   for (const job of stale) {
     await deps.updateJob(job.id, {
       status: "failed",
@@ -149,6 +160,12 @@ async function processPublishJob(
     nextAttemptAt: undefined,
   });
 
+  // Keep `updatedAt` fresh so another tab does not mistake a slow upload for
+  // an interrupted job and mark it for verification.
+  const heartbeat = setInterval(() => {
+    void deps.updateJob(job.id, {}).catch(() => undefined);
+  }, RUNNING_HEARTBEAT_MS);
+
   try {
     if (job.kind === "track") {
       await deps.pushTrack(job.localId, {
@@ -164,6 +181,7 @@ async function processPublishJob(
       });
     }
   } catch (error) {
+    clearInterval(heartbeat);
     const message =
       error instanceof Error ? error.message : "Publishing failed.";
     const kind = classifyPublishError(error);
@@ -196,6 +214,7 @@ async function processPublishJob(
     return "retry";
   }
 
+  clearInterval(heartbeat);
   // A failed cleanup should not turn a successful publish into a retry.
   await deps.deleteJob(job.id).catch(() => undefined);
   return "success";

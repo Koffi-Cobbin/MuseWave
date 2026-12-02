@@ -59,7 +59,12 @@ import { useOffline } from "@/contexts/offline-context";
 import {
   recoverStalePublishJobs,
   runPublishQueue,
+  STALE_RUNNING_MS,
 } from "@/lib/publishQueue";
+import {
+  broadcastLocalLibraryChange,
+  subscribeLocalLibraryChange,
+} from "@/lib/localLibrarySync";
 import type {
   LocalImportProgress,
   LocalImportSummary,
@@ -194,7 +199,7 @@ export function LocalLibraryProvider({ children }: { children: ReactNode }) {
     setStorageQuota(info.quota);
   }, []);
 
-  const refresh = useCallback(async () => {
+  const refresh = useCallback(async (options?: { broadcast?: boolean }) => {
     // Only the initial load should replace the page with a loading state.
     // Follow-up refreshes (playlist edits, imports, track deletes) update in
     // place so the UI does not flash.
@@ -207,6 +212,7 @@ export function LocalLibraryProvider({ children }: { children: ReactNode }) {
       setTracks(nextTracks);
       setPlaylists(nextPlaylists);
       setError(null);
+      if (options?.broadcast !== false) broadcastLocalLibraryChange();
     } catch (err) {
       setError(
         err instanceof Error ? err.message : "Could not read the local library.",
@@ -222,6 +228,30 @@ export function LocalLibraryProvider({ children }: { children: ReactNode }) {
     setPublishJobs(jobs);
     return jobs;
   }, []);
+
+  useEffect(() => {
+    return subscribeLocalLibraryChange(() => {
+      void refresh({ broadcast: false });
+      void refreshStorage();
+      void refreshPublishJobs();
+    });
+  }, [refresh, refreshPublishJobs, refreshStorage]);
+
+  useEffect(() => {
+    const handleVisibility = () => {
+      if (document.visibilityState !== "visible") return;
+      void refresh({ broadcast: false });
+      void refreshStorage();
+      void (async () => {
+        await recoverStalePublishJobs();
+        await refreshPublishJobs();
+        void runQueueRef.current?.();
+      })();
+    };
+    document.addEventListener("visibilitychange", handleVisibility);
+    return () =>
+      document.removeEventListener("visibilitychange", handleVisibility);
+  }, [refresh, refreshPublishJobs, refreshStorage]);
 
   const runQueue = useCallback(async () => {
     if (queueRunningRef.current) {
@@ -283,14 +313,22 @@ export function LocalLibraryProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let cancelled = false;
-    void (async () => {
+    const recover = async () => {
       await recoverStalePublishJobs();
       if (cancelled) return;
       await refreshPublishJobs();
       if (!cancelled) void runQueueRef.current?.();
-    })();
+    };
+    void recover();
+    // A reload can happen while a job is still marked running. Give any
+    // active upload a chance to refresh its heartbeat before recovering it.
+    const staleTimer = setTimeout(
+      () => void recover(),
+      STALE_RUNNING_MS + 1_000,
+    );
     return () => {
       cancelled = true;
+      clearTimeout(staleTimer);
       if (queueTimerRef.current) {
         clearTimeout(queueTimerRef.current);
         queueTimerRef.current = null;
@@ -318,7 +356,7 @@ export function LocalLibraryProvider({ children }: { children: ReactNode }) {
   });
 
   useEffect(() => {
-    void refresh();
+    void refresh({ broadcast: false });
     void refreshStorage();
     void requestPersistentStorage();
   }, [refresh, refreshStorage]);
