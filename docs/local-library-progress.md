@@ -393,3 +393,56 @@ npm run build   → client + server build succeeded
 - Phase 7 should add keyboard-accessible reorder controls, multi-tab refresh/queue coordination, and a regression pass over downloads, online playback, the player queue, and the upload page.
 - Consider `BroadcastChannel` for local library and publish-job changes across tabs.
 - Add quota/eviction messaging and iOS private-browsing guidance.
+
+---
+
+## Phase 7 — Hardening ✅
+
+**Goal**: Close the accessibility and multi-tab gaps left by the local-library phases without changing the local-only data model.
+
+### Deliverables
+
+| File | Action |
+|---|---|
+| `client/src/pages/local-playlist-detail.tsx` | **Edited** — the drag handle is now a focusable button; `ArrowUp` / `ArrowDown` reorder the focused row through the same persistence path as drag/drop |
+| `client/src/lib/localLibrarySync.ts` | **Created** — lazy `BroadcastChannel` helper with unsupported-browser fallback |
+| `client/src/contexts/local-library-context.tsx` | **Edited** — broadcasts successful refreshes, subscribes to remote changes, refreshes on tab visibility, and recovers interrupted queue jobs |
+| `client/src/lib/publishQueue.ts` | **Edited** — stale-running threshold, running heartbeat, and safer cleanup after a successful push |
+| `client/src/lib/publishQueue.test.ts` | **Edited** — recent-running jobs are left alone; only stale running jobs become verification failures |
+
+### Behavior
+
+1. **Keyboard reorder**: tab to a track’s drag handle and press `ArrowUp` or `ArrowDown`. The row moves immediately, persists through the existing `reorderPlaylistTracks` path, and keeps the same toast/error behavior as drag/drop. The handle exposes `aria-keyshortcuts` and a descriptive label.
+2. **Cross-tab refresh**: local-library mutations broadcast a lightweight `museWaveLocalLibrary` message after the refreshed state is written. Other tabs re-read tracks, playlists, storage usage, and publish jobs without rebroadcasting, so there is no message loop.
+3. **Return-to-tab refresh**: switching back to a tab refreshes local state and checks for publish work. This covers changes made while the tab was backgrounded and browsers that do not deliver `BroadcastChannel` messages consistently.
+4. **Interrupted queue recovery**: a `running` job is only treated as interrupted when its `updatedAt` is older than 30 seconds. The runner refreshes `updatedAt` every 10 seconds while a push is active, so a slow upload in another tab is not falsely marked failed. A delayed recovery pass runs after 31 seconds, and visibility changes also trigger recovery.
+5. **Queue cleanup**: deleting a completed job is best-effort; a cleanup failure no longer turns a successful publish into a retry.
+
+### Key decisions
+
+- **Keyboard reorder reuses `performReorder`.** Drag/drop, touch, and arrow keys all update the same optimistic state and persist through one code path.
+- **BroadcastChannel is notification-only.** It tells other tabs to re-read IndexedDB; it does not carry data or trigger their queue runner, avoiding duplicate publishes.
+- **The queue heartbeat is the cross-tab liveness signal.** No new schema or lock table is required.
+- **Running jobs still cannot be cancelled from the panel.** If a job is genuinely stuck, the stale-recovery pass converts it to a retryable failure first, which avoids racing an in-flight upload.
+
+### Verification
+
+```
+npm test        → 66 passed (stale/recent running-job coverage added)
+npm run check   → only the 7 pre-existing errors in artist.tsx, dashboard.tsx, verify-email.tsx
+npm run build   → client + server build succeeded
+```
+
+### Manual smoke checks
+
+- Focus a playlist drag handle, press `ArrowUp` / `ArrowDown`, reload, and confirm the new order persists.
+- Open the library in two tabs, add/remove a track or playlist in one tab, and confirm the other tab updates without a manual reload.
+- Start a track push, open a second library tab, and confirm the job is not marked failed while the first tab is still uploading.
+- Close the uploading tab mid-push, wait for the stale window, and confirm the job becomes **Needs verification** with Retry/Cancel available.
+- Regression pass: local import, local playback, downloads, online playback, player queue, local playlist play-all, and the upload page still behave as before.
+
+### Notes for future hardening
+
+- Add explicit quota/eviction messaging and iOS private-browsing guidance.
+- Consider a cross-tab queue lock (`navigator.locks`) if duplicate processing becomes observable.
+- Verify server playlist ordering after a large playlist push and add an explicit reorder call if the backend does not preserve add order.
