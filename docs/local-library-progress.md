@@ -1,7 +1,7 @@
 # Local Library — Implementation Progress
 
 **Plan**: [`docs/local-library-plan.md`](./local-library-plan.md)
-**Updated**: 2026-12-01
+**Updated**: 2026-12-02
 
 ---
 
@@ -269,8 +269,60 @@ The desktop player bar publishes its measured height as `--player-bar-height`. T
 - Delete a playlist; confirm its tracks remain and the app returns to the playlists tab.
 - Open `/library/playlists/<deleted-id>` directly; confirm the not-found state.
 
+---
+
+## Phase 5 — Push one track online ✅
+
+**Goal**: Let a signed-in user publish one imported track to MuseWave while keeping the local copy for offline playback.
+
+### Deliverables
+
+| File | Action |
+|---|---|
+| `client/src/lib/pushOnline.ts` | **Created** — pure FormData builder, push guards, publish-state transitions, duplicate-push guard |
+| `client/src/lib/coverGradient.ts` | **Created** — shared deterministic fallback gradient for upload + push |
+| `client/src/components/library/PushDialog.tsx` | **Created** — artist override, private/public visibility, guards, loading/error/success states |
+| `client/src/components/library/LocalTrackActionsMenu.tsx` | **Edited** — “Push to MuseWave” action with signed-out/offline/size/published reasons |
+| `client/src/components/library/LocalTrackRow.tsx` | **Edited** — publish-status badge (queued/publishing/failed/published) |
+| `client/src/pages/upload.tsx` | **Edited** — reuses the shared `gradientFromTitle` helper |
+| `client/src/lib/pushOnline.test.ts` | **Created** — 10 tests for payload, guards, success, failure, duplicates, missing cover, local tag, and blob retention |
+
+### Behavior
+
+1. Signed-in users can push one local track from the track action menu. The dialog defaults visibility to **private**.
+2. The push reuses `POST /api/tracks/create` with the existing multipart contract: `user_id`, artist/slug, genre/tags, audio fields, optional cover, gradient, `published=true`, and `visibility`.
+3. The payload always includes `tags: ["local:<localId>", ...]` so the online copy is traceable back to its local source.
+4. Publish state moves `local → uploading → published` with `remoteTrackId`, or `uploading → failed` with the error. The local audio blob is never deleted.
+5. Already-published tracks return their existing remote ID instead of creating a duplicate.
+6. Push is blocked with an explanatory label when signed out, offline, over the 10 MB upload limit, already publishing, or already published.
+7. A compact badge in the library row reflects queued/publishing/failed/published state; the dialog links to **My Tracks** after success.
+
+### Key decisions
+
+- **Push is online-only in Phase 5.** The durable queue and playlist push stay in Phase 6.
+- **The local copy is the source of truth for playback.** Publishing only updates `publish` metadata; it never moves or deletes the blob.
+- **The shared gradient helper prevents visual drift** between the upload page and pushed local tracks.
+- **Artist slug is derived from the pushed artist name**, matching the existing upload flow, so the online artist page URL is consistent.
+- **The menu explains why push is unavailable** instead of silently disabling the action.
+
+### Verification
+
+```
+npm test        → 50 passed (10 new push tests)
+npm run check   → only the 7 pre-existing errors in artist.tsx, dashboard.tsx, verify-email.tsx
+npm run build   → client + server build succeeded
+```
+
+### Manual smoke checks
+
+- Sign out, open a local track menu, and confirm it reads “Sign in to publish”.
+- Go offline and confirm the action is disabled with “Connect to publish”.
+- Push a track with embedded art and one without art; confirm both appear in My Tracks and the local row shows Published.
+- Reload and confirm the local track still plays offline and the Published badge persists.
+- Simulate a failed upload and confirm the row shows Failed with the error available on hover.
+
 ### Notes for next phases
 
-- Phase 5 should add the single-track push action to `LocalTrackActionsMenu` / the detail page and write `publish` state through `updateLocalTrackPublish`.
-- Phase 6 can use the existing `publish_jobs` queue; playlist push should preserve `trackIds` order and update playlist publish state.
+- Phase 6 should use the existing `publish_jobs` queue for durable single-track and playlist pushes, including retry/backoff and partial-failure resume.
+- Playlist push must preserve `trackIds` order and update playlist publish state.
 - Phase 7 should add keyboard-accessible reorder controls and multi-tab refresh for local playlists.

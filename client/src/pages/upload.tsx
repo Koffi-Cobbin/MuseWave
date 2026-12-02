@@ -27,6 +27,7 @@ import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/textarea";
 import { LyricsEditor } from "@/components/LyricsEditor";
 import { cn } from "@/lib/utils";
+import { gradientFromTitle } from "@/lib/coverGradient";
 import { useAuth } from "@/contexts/auth-context";
 import { useToast } from "@/hooks/use-toast";
 import { useGenres } from "@/hooks/use-genres";
@@ -61,19 +62,6 @@ function sleep(ms: number): Promise<void> {
 const MOODS = [
   "Chill", "Energetic", "Melancholic", "Uplifting", "Dark", "Romantic",
 ];
-
-function gradientFromTitle(title: string): string {
-  const gradients = [
-    "from-emerald-500/40 to-cyan-500/30",
-    "from-fuchsia-500/40 to-purple-500/30",
-    "from-amber-500/40 to-orange-500/30",
-    "from-sky-500/40 to-indigo-500/30",
-    "from-rose-500/40 to-pink-500/30",
-    "from-teal-500/40 to-emerald-500/30",
-  ];
-  const idx = title.length % gradients.length;
-  return gradients[idx];
-}
 
 function getAudioDuration(file: File): Promise<number> {
   return new Promise((resolve) => {
