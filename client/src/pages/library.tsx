@@ -81,7 +81,7 @@ export default function Library() {
     return query.get("tab") === "playlists" ? "playlists" : "tracks";
   });
   const [search, setSearch] = useState("");
-  const [sort, setSort] = useState<TrackSort>("custom");
+  const [sort, setSort] = useState<TrackSort>("recent");
   const [createPlaylistOpen, setCreatePlaylistOpen] = useState(false);
 
   const normalizedSearch = search.trim().toLowerCase();
