@@ -191,6 +191,24 @@ describe("local tracks", () => {
     });
   });
 
+  it("updates and clears cover art", async () => {
+    const record = await addLocalTrack(makeInput());
+    const cover = makeBlob("cover-bytes", "image/png");
+
+    const updated = await updateLocalTrack(record.id, { coverBlob: cover });
+    expect(updated?.coverBlob).toBe(cover);
+
+    const stored = await getLocalTrack(record.id);
+    expect(stored?.coverBlob?.type).toBe("image/png");
+    expect(await stored?.coverBlob?.text()).toBe("cover-bytes");
+
+    const cleared = await updateLocalTrack(record.id, { coverBlob: null });
+    expect(cleared?.coverBlob).toBeNull();
+
+    const storedAfterClear = await getLocalTrack(record.id);
+    expect(storedAfterClear?.coverBlob).toBeNull();
+  });
+
   it("deletes a track and cleans playlist/job references", async () => {
     const a = await addLocalTrack(
       makeInput({ title: "A", fingerprint: "a" }),
