@@ -1,6 +1,7 @@
 # Local Library — Implementation Progress
 
 **Plan**: [`docs/local-library-plan.md`](./local-library-plan.md)
+**Remaining gaps**: [`docs/local-library-gaps.md`](./local-library-gaps.md)
 **Updated**: 2026-12-02
 
 ---
