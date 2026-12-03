@@ -8,6 +8,7 @@
 import { API_ENDPOINTS } from "@/lib/apiConfig";
 import { apiRequestFormData, apiRequestJson } from "@/lib/queryClient";
 import { gradientFromTitle } from "@/lib/coverGradient";
+import { coverFileName } from "@/lib/trackEdit";
 import {
   getLocalPlaylist,
   getLocalTrack,
@@ -97,13 +98,6 @@ function resolveGenres(record: LocalTrackRecord): string[] {
     .map((genre) => genre.trim())
     .filter(Boolean);
   return genres.length > 0 ? genres : ["Indie"];
-}
-
-function coverFileName(blob: Blob): string {
-  const type = blob.type.toLowerCase();
-  if (type.includes("png")) return "cover.png";
-  if (type.includes("webp")) return "cover.webp";
-  return "cover.jpg";
 }
 
 /** Build the multipart body expected by `POST /api/tracks/create`. */

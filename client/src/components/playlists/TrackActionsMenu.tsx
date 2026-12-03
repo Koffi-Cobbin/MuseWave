@@ -2,7 +2,6 @@ import { useState, useCallback } from "react";
 import { useAuth } from "@/contexts/auth-context";
 import { usePlayer } from "@/contexts/player-context";
 import { usePlaylists } from "@/contexts/playlist-context";
-import { useGenres } from "@/hooks/use-genres";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -29,15 +28,14 @@ import {
   DialogTitle,
   DialogDescription,
 } from "@/components/ui/dialog";
-import { Textarea } from "@/components/ui/textarea";
-import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import { CreatePlaylistModal } from "./CreatePlaylistModal";
 import { ShareTrackModal } from "@/components/tracks/ShareTrackModal";
+import { TrackEditDialog } from "@/components/tracks/TrackEditDialog";
 import {
   Plus, Music, MoreVertical, Pencil, Trash2, ListMusic,
-  ListEnd, ListOrdered, Users, Globe, Lock, CloudDownload,
+  ListEnd, ListOrdered, Users, CloudDownload,
   Download, WifiOff, Search, Check, Loader2, Disc3,
 } from "lucide-react";
 import { API_ENDPOINTS, downloadTrack } from "@/lib/apiConfig";
@@ -67,7 +65,6 @@ export function TrackActionsMenu({
   const { insertNext, addToQueue } = usePlayer();
   const { playlists, sharedWithMe, fetchSharedWithMe, addSongToPlaylist, loading } = usePlaylists();
   const { toast } = useToast();
-  const { genres } = useGenres();
   const { isTrackDownloaded, downloadForOffline, downloadProgress, isOnline, removeDownload } = useOffline();
   const isLocal = isLocalTrack(track);
 
@@ -79,15 +76,6 @@ export function TrackActionsMenu({
   const [showDeleteAlert, setShowDeleteAlert] = useState(false);
   const [showShareModal, setShowShareModal] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
-  const [isSaving, setIsSaving] = useState(false);
-  const [editTitle, setEditTitle] = useState(track.title);
-  const [editGenre, setEditGenre] = useState(
-    Array.isArray(track.genre) ? (track.genre[0] ?? "") : (track.genre ?? "")
-  );
-  const [editDescription, setEditDescription] = useState(track.description ?? "");
-  const [editVisibility, setEditVisibility] = useState<"public" | "private">(
-    (track as any).visibility ?? "public"
-  );
 
   // ── Add-to-playlist dialog ──────────────────────────────────────────────────
   const [showAddToPlaylistDialog, setShowAddToPlaylistDialog] = useState(false);
@@ -200,33 +188,6 @@ export function TrackActionsMenu({
     }
   };
 
-  const handleSaveEdit = async () => {
-    if (isLocal) return;
-    if (!editTitle.trim()) {
-      toast({ variant: "destructive", title: "Title is required" });
-      return;
-    }
-    setIsSaving(true);
-    try {
-      const updated = await apiRequestJson<Track>(
-        "PATCH",
-        API_ENDPOINTS.tracks.update(track.id),
-        { title: editTitle.trim(), genre: editGenre.trim(), description: editDescription.trim(), visibility: editVisibility }
-      );
-      toast({ title: "Track updated" });
-      onTrackUpdated?.(updated);
-      setShowEditDialog(false);
-    } catch (err) {
-      toast({
-        variant: "destructive",
-        title: "Update failed",
-        description: err instanceof Error ? err.message : "Please try again.",
-      });
-    } finally {
-      setIsSaving(false);
-    }
-  };
-
   return (
     <>
       {/* ══════════════════════════════════════════════════════════════
@@ -326,13 +287,7 @@ export function TrackActionsMenu({
             <>
               <DropdownMenuLabel className="text-xs text-muted-foreground">Manage track</DropdownMenuLabel>
               <DropdownMenuItem
-                onClick={() => {
-                  setEditTitle(track.title);
-                  setEditGenre(Array.isArray(track.genre) ? (track.genre[0] ?? "") : (track.genre ?? ""));
-                  setEditDescription(track.description ?? "");
-                  setEditVisibility((track as any).visibility ?? "public");
-                  setShowEditDialog(true);
-                }}
+                onClick={() => setShowEditDialog(true)}
                 data-testid={`menu-edit-track-${track.id}`}
               >
                 <Pencil className="h-3.5 w-3.5 mr-2 text-muted-foreground" />
@@ -631,123 +586,13 @@ export function TrackActionsMenu({
         </DialogContent>
       </Dialog>
 
-      {/* ══════════════════════════════════════════════════════════════
-          EDIT TRACK DIALOG
-      ══════════════════════════════════════════════════════════════ */}
-      <Dialog open={showEditDialog} onOpenChange={setShowEditDialog}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Edit track</DialogTitle>
-            <DialogDescription>Update the details for "{track.title}".</DialogDescription>
-          </DialogHeader>
-          <div className="grid gap-4 py-2">
-            <div className="grid gap-1.5">
-              <Label htmlFor="edit-title">Title</Label>
-              <Input
-                id="edit-title"
-                value={editTitle}
-                onChange={(e) => setEditTitle(e.target.value)}
-                placeholder="Track title"
-                data-testid="input-edit-track-title"
-              />
-            </div>
-            <div className="grid gap-1.5">
-              <Label className="text-xs">Genre</Label>
-              <div
-                className="flex gap-1.5 overflow-x-auto pb-1 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden"
-                ref={(el) => {
-                  if (!el) return;
-                  const onWheel = (e: WheelEvent) => {
-                    if (e.deltaY === 0) return;
-                    e.preventDefault();
-                    el.scrollLeft += e.deltaY;
-                  };
-                  if (!(el as any).__wheelBound) {
-                    el.addEventListener("wheel", onWheel, { passive: false });
-                    (el as any).__wheelBound = true;
-                  }
-                }}
-              >
-                {genres.map((g) => (
-                  <button
-                    key={g}
-                    type="button"
-                    onClick={() => setEditGenre(g)}
-                    className={cn(
-                      "shrink-0 rounded-full border px-3 py-1 text-xs transition-all",
-                      editGenre === g
-                        ? "border-primary/50 bg-primary/15 text-primary"
-                        : "border-white/10 bg-white/4 text-muted-foreground hover:border-white/20 hover:text-foreground"
-                    )}
-                    data-testid={`pill-edit-genre-${g.toLowerCase().replace(/[\s/&]/g, "-")}`}
-                  >
-                    {g}
-                  </button>
-                ))}
-              </div>
-              {editGenre && !genres.includes(editGenre) && (
-                <Input
-                  value={editGenre}
-                  onChange={(e) => setEditGenre(e.target.value)}
-                  placeholder="Custom genre…"
-                  className="h-9 text-xs"
-                  data-testid="input-edit-track-genre"
-                />
-              )}
-            </div>
-            <div className="grid gap-1.5">
-              <Label htmlFor="edit-description">Description</Label>
-              <Textarea
-                id="edit-description"
-                value={editDescription}
-                onChange={(e) => setEditDescription(e.target.value)}
-                placeholder="Tell listeners about this track…"
-                rows={3}
-                data-testid="input-edit-track-description"
-              />
-            </div>
-            <div className="grid gap-1.5">
-              <Label className="text-xs">Visibility</Label>
-              <div className="flex gap-2">
-                <button
-                  type="button"
-                  onClick={() => setEditVisibility("public")}
-                  className={cn(
-                    "flex flex-1 items-center justify-center gap-1.5 rounded-lg border px-3 py-2 text-xs transition-all",
-                    editVisibility === "public"
-                      ? "border-primary/50 bg-primary/15 text-primary"
-                      : "border-white/10 bg-white/4 text-muted-foreground"
-                  )}
-                  data-testid="button-edit-visibility-public"
-                >
-                  <Globe className="h-3.5 w-3.5" />
-                  Public
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setEditVisibility("private")}
-                  className={cn(
-                    "flex flex-1 items-center justify-center gap-1.5 rounded-lg border px-3 py-2 text-xs transition-all",
-                    editVisibility === "private"
-                      ? "border-fuchsia-500/50 bg-fuchsia-500/15 text-fuchsia-300"
-                      : "border-white/10 bg-white/4 text-muted-foreground"
-                  )}
-                  data-testid="button-edit-visibility-private"
-                >
-                  <Lock className="h-3.5 w-3.5" />
-                  Private
-                </button>
-              </div>
-            </div>
-          </div>
-          <div className="flex justify-end gap-2 pt-2">
-            <Button variant="outline" onClick={() => setShowEditDialog(false)} disabled={isSaving}>Cancel</Button>
-            <Button onClick={handleSaveEdit} disabled={isSaving} data-testid="button-save-track-edit">
-              {isSaving ? "Saving…" : "Save changes"}
-            </Button>
-          </div>
-        </DialogContent>
-      </Dialog>
+      <TrackEditDialog
+        mode="online"
+        track={track}
+        open={showEditDialog}
+        onOpenChange={setShowEditDialog}
+        onSaved={onTrackUpdated}
+      />
 
       {/* ══════════════════════════════════════════════════════════════
           DELETE CONFIRM
