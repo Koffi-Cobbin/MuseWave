@@ -254,8 +254,6 @@ MuseWave/
 ├── script/
 │   └── build.ts                       # Production build script (esbuild + Vite)
 ├── public/                            # Static assets
-│   ├── assets/
-│   │   └── homepage.png               # Homepage screenshot
 │   └── index.html                     # Built HTML template
 ├── dist/                              # Build output
 ├── .env.development                   # Development environment
