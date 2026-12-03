@@ -439,7 +439,20 @@ export default function PlaylistDetailPage() {
                   </div>
 
                   {/* Track actions menu — always visible, gives Play Next / Add to Queue etc. */}
-                  <TrackActionsMenu track={item.track} size="sm" variant="ghost" />
+                  <TrackActionsMenu
+                    track={item.track}
+                    size="sm"
+                    variant="ghost"
+                    onTrackUpdated={(updated) =>
+                      setLocalTracks((prev) =>
+                        prev.map((entry) =>
+                          entry.track.id === updated.id
+                            ? { ...entry, track: updated }
+                            : entry,
+                        ),
+                      )
+                    }
+                  />
 
                   {/* Remove (edit permission only) — always visible */}
                   {canEdit && (

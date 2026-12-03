@@ -37,7 +37,7 @@ import { useLocalLibrary } from "@/contexts/local-library-context";
 import { useAuth } from "@/contexts/auth-context";
 import { useOffline } from "@/contexts/offline-context";
 import { useToast } from "@/hooks/use-toast";
-import { EditLocalTrackDialog } from "@/components/library/EditLocalTrackDialog";
+import { TrackEditDialog } from "@/components/tracks/TrackEditDialog";
 import { PushDialog } from "@/components/library/PushDialog";
 import { getPushBlockReason } from "@/lib/pushOnline";
 import type { LocalTrackMeta } from "@/lib/offlineDb";
@@ -165,7 +165,8 @@ export function LocalTrackActionsMenu({
         </DropdownMenuContent>
       </DropdownMenu>
 
-      <EditLocalTrackDialog
+      <TrackEditDialog
+        mode="local"
         track={track}
         open={editOpen}
         onOpenChange={setEditOpen}
