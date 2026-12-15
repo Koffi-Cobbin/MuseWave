@@ -1,0 +1,290 @@
+# Verification report — GA4 on MuseWave
+
+Run date: **2026-12-13** · Environment: Windows, Node, Chromium (Playwright full build). The default suite uses a **fake** measurement ID `G-TEST000001`; the real-property smoke test runs only when `E2E_GA_ID` is set. A local **production build** was also verified with the real stream `G-M68ZW4NXEG`.
+
+Everything below is labelled **EXECUTED** or **UNVERIFIED**. If it was not run, it is not a pass.
+
+> **2026-12-13 follow-up (local execution):** Property settings are now verified via the GA4 Admin API (Google Signals off, 14-month retention, enhanced measurement off, 11 custom dimensions + 4 metrics, 8 required key events). Two UI-created accounts were reconciled against the local Django DB. Sign-up dispatch matched backend creation for both; stream reconciliation exposed the 30s backend-recording gap. BigQuery, CDN-log sessions, mobile, and legal items remain unverified. See [`LOCAL_RECONCILIATION_2026-12-13.md`](./LOCAL_RECONCILIATION_2026-12-13.md).
+>
+> **2026-12-15 follow-up (30s gap fixed):** `Play.client_play_id` + migration `0011` and an upsert in `create_play`; `PlayerBar` writes the Play at 30s and re-sends the id on switch/end. Verified locally: close-tab at ~34s → 1 qualified stream / 1 backend row; switch → 2 POSTs (201 then 200) / 1 row at 35s. `npm test` 81 passed, `manage.py check` clean, production build contains the real API URL and no `127.0.0.1`. GA4/BigQuery receipt is still unverified.
+
+## 1. Baseline audit (EXECUTED)
+
+Searched the whole repo for `gtag|GA_MEASUREMENT|measurementId|G-…|googletagmanager|firebase/analytics|logEvent|dataLayer|consent|gdpr|cookie|privacy`.
+
+**Result:** no analytics implementation of any kind, no consent UI, no privacy page. The only matches were unrelated (`dashboard.tsx` copy, `shared/schema.ts` aggregate comment, Express `cookie` dependency). Backend is a separate Django app; this repo only serves the SPA.
+
+## 2. Automated tests (EXECUTED)
+
+### Unit (`vitest`) — 10 passed
+```bash
+npx vitest run client/src/lib/analytics/analytics.test.ts
+```
+Covers:
+- forbidden identity/credential/special-category keys dropped (`email`, `username`, `user_id`, `password`, `token`, `gender`, `age`, `interests`, `phone`);
+- email + phone redaction inside free text;
+- strings capped at 100, nested/array/NaN values dropped;
+- `page_location` keeps only UTM parameters;
+- dynamic paths normalised (`/artist/:slug`, `/playlists/:id`, `/playlists/link/:token`, `/verify-email/:uid/:token`, UTM query preserved);
+- consent defaults to `unset`, persists `granted`/`denied`, clears on `unset`, notifies subscribers;
+- client refuses to send with no measurement ID / no consent.
+
+### Browser (`Playwright`) — 11 passed, 2 skipped (13 tests)
+```bash
+npx playwright test e2e/analytics.spec.ts --reporter=list
+```
+| # | Test | Result |
+|---|---|---|
+| 1 | Sends nothing before consent (zero Google requests, zero `_ga` cookies, state `unset`, gtag not loaded) | PASS |
+| 2 | Declining keeps everything blocked, even after reload | PASS |
+| 3 | Accepting loads gtag, re-sends landing `page_view`, `traffic_type=external` | PASS |
+| 4 | Withdrawing removes cookies and stops collection (`dispatched` unchanged on SPA navigation) | PASS |
+| 5 | SPA navigation emits one `page_view` per route without reload (`/` → `/discover`) | PASS |
+| 6 | Search fires once, debounced, `surface=home`, term intact | PASS |
+| 7 | E-mail pasted into search is redacted (`[redacted-email]`) | PASS |
+| 8 | Internal/test traffic tagged on every event (`traffic_type=test`) | PASS |
+| 9 | No name/email/token/gender/age/interest keys in sent payloads | PASS |
+| 10 | Offline events queued and flushed on reconnect | PASS |
+| 11 | Ad blocker killing gtag does not crash the app (accepted data loss) | PASS |
+| 12 | Real GA4 property receives a test-tagged hit | SKIPPED by default; **PASS** with `E2E_GA_ID=G-M68ZW4NXEG` |
+| 13 | Playback play/skip/qualified events | **SKIPPED** — requires `E2E_TRACK_URL` (public track page) |
+
+**Important:** the default suite uses a fake GA ID, so it proves the **client contract** (script injection, payload shape, consent gating), **not** receipt by a GA4 property. That receipt is covered by test 12 (real ID) and by the production-build check below.
+
+Real-property run:
+```powershell
+$env:E2E_GA_ID='G-M68ZW4NXEG'; npx playwright test e2e/analytics.spec.ts -g "real property" --reporter=list
+```
+Observed: `1 passed`; `google-analytics.com/g/collect` hit with `en=page_view` and `tid=G-M68ZW4NXEG`; `_ga` and `_ga_M68ZW4NXEG` cookies set; client state `traffic=test`. Event bodies are sent via `sendBeacon` (not visible as URL params), so custom-parameter visibility in GA4 still requires DebugView/BigQuery.
+
+### Build / types (EXECUTED)
+- `npm run build` → PASS (3154 client modules; server bundle produced).
+- `npx tsc --noEmit` → fails only on **pre-existing** errors: `artist.tsx` (2), `dashboard.tsx` (3, missing `SortKey`), `verify-email.tsx` (2). No errors in analytics files.
+- **Fix found during final verification:** the Vite root is `client/`, so Vite was ignoring the repository-root `.env`. `vite.config.ts` now sets `envDir` to the repository root; without it a production build contained **no** measurement ID and analytics was a silent no-op.
+
+### Production bundle (EXECUTED)
+Built with `.env` containing `VITE_GA_MEASUREMENT_ID=G-M68ZW4NXEG` (debug/dev flags removed), served locally, and driven with Playwright on `/?test=1`:
+- bundle contains `G-M68ZW4NXEG`; runtime state `enabled=true`, `debug=false`;
+- before consent: `gtagLoaded=false`, zero Google requests, zero cookies;
+- after Accept: `gtag/js` requested, `/g/collect` POST observed with `tid=G-M68ZW4NXEG`, `_ga` + `_ga_M68ZW4NXEG` cookies set.
+
+Unit tests use `.env.test` (fake ID + `VITE_GA_ALLOW_DEV=1`) so they no longer depend on the developer's real `.env`.
+
+## 3. Consent network evidence (EXECUTED, Chromium)
+
+| Moment | Google requests | `_ga*` cookies | Client state |
+|---|---|---|---|
+| First load, no decision (1.5s wait) | 0 | 0 | `unset`, `gtagLoaded=false` |
+| After “No thanks” + reload | 0 | 0 | `denied`, `gtagLoaded=false` |
+| After “Allow analytics” | `googletagmanager.com/gtag/js` requested; `/g/collect` POST observed | `_ga`, `_ga_M68ZW4NXEG` set (real ID) | `granted`, landing `page_view` sent |
+| After withdrawal (`/privacy`) | no new hits | 0 | `denied`, kill switch set, `dispatched` unchanged; script remains loaded but disabled |
+
+This is stronger than Consent Mode “denied”: before opt-in the script is not injected at all.
+
+## 4. Scenario matrix (from the brief)
+
+| Scenario | How it is covered | Status |
+|---|---|---|
+| Skip | `track_skip` on next/previous with `played_seconds`, `direction` | Implemented; **runtime unverified** (needs `E2E_TRACK_URL`) |
+| Replay | `track_play` once per track session; `track_complete` on `ended`; repeat-one counts as a new play via `playing` after reset | Implemented; **unverified** |
+| Autoplay | `autoplay=true` only when the app starts the next track after `ended` (gapless/repeat-one/auto-advance) | Implemented; **unverified** |
+| Background playback | `listen_time` flush on `visibilitychange→hidden` and `pagehide` | Implemented; **unverified on iOS/Android** (JS suspension) |
+| SPA navigation without reload | Verified: `/` → `/discover` emits two `page_view`s | **PASS (desktop Chromium)** |
+| Offline and reconnect | Playwright: offline search queued, flushed on `online`; app works | **PASS (simulated offline)**; real device/PWA unverified |
+| Multiple devices | Not run | **UNVERIFIED** (needs 2+ devices; expect separate users) |
+| Login / logout | Events instrumented in `auth-context` | **UNVERIFIED** (no test accounts) |
+| Sign-up | `sign_up` after create+auto-login | **UNVERIFIED** (no test account) |
+| Ad blockers | Playwright: abort gtag requests; app still works, events stay in dataLayer, GA loses them | **PASS (graceful degradation)**; data loss expected |
+| Consent states (unset/granted/denied/withdrawn) | Tests 1–4 | **PASS (desktop Chromium)** |
+| Test/internal separation | `traffic_type` on every event; query-time filter | **PASS (tagging)**; report filtering unverified |
+| PII exclusion | Unit + Playwright payload assertions | **PASS for tested paths**; residual free-text risk flagged |
+
+## 5. UNVERIFIED items and exactly what is needed
+
+| Item | Why it is unverified | Access/action needed |
+|---|---|---|
+| Real GA4 receipt, DebugView, reports | Network receipt is verified with `G-M68ZW4NXEG`; DebugView/reports and the deployed site are not | GA4 Admin access + deployed build |
+| Google signals OFF, retention 14 months, enhanced measurement OFF | Property-level settings, not code | GA4 Admin access + screenshots/API check |
+| Custom definitions visible | Must be registered in the property | Admin access |
+| BigQuery export and rows | No BigQuery/GCP access | Enable export, service account (BigQuery Data Viewer) |
+| BigQuery 14-month retention | A 60-day maximum means the project is in **BigQuery Sandbox** (no billing); Sandbox forces all tables to expire at 60 days | Enable billing, set dataset default table expiration to 425 days, then update every existing `events_*` table (see `GA4_MEASUREMENT_SPEC.md`) |
+| Sign-up reconciliation | No test accounts, no backend DB | 2 test accounts + Django admin/DB export |
+| Stream reconciliation | Local proof done (1:1 after the 30s fix); production GA4/BigQuery receipt missing | DB export + BigQuery rows for a production cohort |
+| Visits vs CDN/server logs | Firebase Hosting has no per-request access logs exposed | Cloudflare/proxy or backend request log; then export |
+| Location spot-check | No VPN exits / property access | 5 VPN exits + DebugView/BQ geo |
+| Mobile script (below) | No iOS/Android devices or staging | Run manually, record results |
+| Break-an-event in staging | Local run **EXECUTED and passed** (suite caught the break); deployed staging not run | Firebase preview channel or local run (procedure below) |
+| PWA/background/offline on device | Needs real devices | Manual script |
+| Consent receipts/deletion | Not implemented | Backend design + legal decision |
+
+## 6. Reconciliation procedure
+
+### 6.1 Sign-ups (test accounts)
+
+1. Deploy with the real GA ID; create 2 fresh accounts through the UI with `?test=1` (so `traffic_type=test`).
+2. Record the creation timestamps from Django admin (`User.date_joined`).
+3. In BigQuery:
+```sql
+-- Replace PROJECT / property id / suffix
+SELECT
+  DATE(TIMESTAMP_MICROS(event_timestamp), 'UTC') AS day,
+  COUNT(*) AS ga_sign_ups
+FROM `PROJECT.analytics_XXXXXXX.events_*`
+WHERE _TABLE_SUFFIX BETWEEN '20261212' AND '20261213'
+  AND event_name = 'sign_up'
+  AND (SELECT value.string_value FROM UNNEST(event_params) WHERE key = 'traffic_type') = 'test'
+GROUP BY day
+ORDER BY day;
+```
+4. Compare with Django shell:
+```python
+from django.contrib.auth import get_user_model
+from datetime import datetime, timezone
+User = get_user_model()
+User.objects.filter(date_joined__gte=datetime(2026,12,12,tzinfo=timezone.utc)).count()
+```
+**Pass:** exact match for the test cohort (same UTC window). Note: a failed auto-login still creates the account server-side but `sign_up` is only sent after auto-login succeeds — check the response.
+
+### 6.2 Streams / qualified plays
+
+1. With a test account, play ≥50 tracks past 30s. Since the 2026-12-15 fix the backend records at the threshold, so leaving or closing the tab is fine; switching/ending simply updates the row.
+2. GA side:
+```sql
+SELECT
+  (SELECT value.string_value FROM UNNEST(event_params) WHERE key = 'track_id') AS track_id,
+  COUNT(*) AS qualified_streams
+FROM `PROJECT.analytics_XXXXXXX.events_*`
+WHERE _TABLE_SUFFIX BETWEEN '20261212' AND '20261213'
+  AND event_name = 'track_qualified_stream'
+  AND (SELECT value.string_value FROM UNNEST(event_params) WHERE key = 'traffic_type') = 'test'
+GROUP BY track_id
+ORDER BY qualified_streams DESC;
+```
+3. Backend side (field names confirmed in `docs/BACKEND_API_DOCUMENTATION.md`):
+```python
+from datetime import datetime, timezone
+from <app>.models import Play
+Play.objects.filter(created_at__gte=datetime(2026,12,12,tzinfo=timezone.utc), duration__gte=30).count()
+```
+**Pass:** ±2% (≥50 plays needed for the percentage to be meaningful). The 30s gap that previously caused close-at-threshold undercounting is fixed; the local close-tab and switch runs both produced exactly one row. Production still requires BigQuery rows before this can be claimed.
+
+### 6.3 Visits vs server/CDN logs
+
+1. Pick a 24h UTC window with normal traffic.
+2. GA sessions:
+```sql
+SELECT COUNT(DISTINCT CONCAT(user_pseudo_id, CAST((SELECT value.int_value FROM UNNEST(event_params) WHERE key = 'ga_session_id') AS STRING))) AS sessions
+FROM `PROJECT.analytics_XXXXXXX.events_*`
+WHERE _TABLE_SUFFIX = '20261212';
+```
+3. Server/CDN: count **HTML document requests only** to the SPA routes (`/`, `/discover`, `/library`, `/upload`, `/artist/*`, …) with status 200, excluding API calls, assets, bot user-agents, prefetch/preload.
+4. Compare. **Pass:** ±10% with every gap explained:
+   - refusals/withdrawals (invisible by design);
+   - ad blockers / ITP / Safari 7-day cookie cap;
+   - bots and previews;
+   - service-worker cached navigations (no network request but a `page_view` may fire);
+   - in-app browsers (no referrer, but still a session);
+   - multiple tabs/sessions vs unique document loads.
+5. Without a CDN log source this check **cannot be run** — Firebase Hosting does not expose per-request logs in the console. Add Cloudflare (if the domain is moved) or a small first-party request logger.
+
+### 6.4 Location spot-check
+
+1. Connect a laptop via 5 VPN exits (e.g. US, UK, DE, NG, IN), each in a different city.
+2. Open the staging URL with `?ga_debug=1&test=1`, accept analytics, wait for the hit.
+3. Compare GA4 DebugView/BigQuery `geo.country`, `geo.region`, `geo.city` with the **exit** location (not your real location).
+4. **Pass:** country 5/5; city matches the exit metro in ≥4/5. Datacenter geolocation is often the exit city or a nearby hub — record the actual values, do not “fix” them.
+
+### 6.5 BigQuery data-quality queries
+
+Events missing the traffic tag (should be zero):
+```sql
+SELECT COUNT(*) AS missing_traffic_type
+FROM `PROJECT.analytics_XXXXXXX.events_*`
+WHERE _TABLE_SUFFIX BETWEEN '20261212' AND '20261213'
+  AND NOT EXISTS (SELECT 1 FROM UNNEST(event_params) p WHERE p.key = 'traffic_type');
+```
+Duplicate `track_play` for the same user/track within 5s:
+```sql
+WITH plays AS (
+  SELECT user_pseudo_id,
+         (SELECT value.string_value FROM UNNEST(event_params) WHERE key = 'track_id') AS track_id,
+         TIMESTAMP_MICROS(event_timestamp) AS ts
+  FROM `PROJECT.analytics_XXXXXXX.events_*`
+  WHERE _TABLE_SUFFIX BETWEEN '20261212' AND '20261213'
+    AND event_name = 'track_play'
+)
+SELECT a.user_pseudo_id, a.track_id, a.ts, b.ts AS duplicate_ts
+FROM plays a JOIN plays b
+  ON a.user_pseudo_id = b.user_pseudo_id
+ AND a.track_id = b.track_id
+ AND a.ts < b.ts
+ AND TIMESTAMP_DIFF(b.ts, a.ts, SECOND) <= 5
+LIMIT 50;
+```
+PII canary (should return zero rows):
+```sql
+SELECT event_name, key, value.string_value
+FROM `PROJECT.analytics_XXXXXXX.events_*`, UNNEST(event_params) AS p
+WHERE _TABLE_SUFFIX BETWEEN '20261212' AND '20261213'
+  AND REGEXP_CONTAINS(value.string_value, r'[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}')
+LIMIT 20;
+```
+
+## 7. Manual mobile script (UNVERIFIED — run and record)
+
+Use a **staging** URL and a real GA property. Mark ✅/❌ per row. Test both an iPhone (Safari) and an Android (Chrome), plus installed PWA where possible.
+
+### Consent
+1. Fresh install/private tab → open `/`: banner visible; **no** analytics until Accept.
+2. Open DevTools/remote debugging (Android) or a proxy (iOS) → confirm no `googletagmanager.com` request pre-consent.
+3. Decline → banner gone; reload → no banner, no request.
+4. Clear site data → reopen → Accept; reload → no banner; check `_ga` cookie exists.
+5. `/privacy` → Turn off → cookies gone; navigate → no new hits (DebugView).
+6. Toggle airplane mode → Accept while offline → no crash; on reconnect the landing view is sent once (queue).
+
+### Flows
+7. Home → Discover → Artist → Back: one `page_view` per screen, no reload.
+8. Search “afrobeats” → one `search` after ~1s; no duplicate while typing.
+9. Play a track: `track_play` (autoplay=false). Pause/resume: no duplicate `track_play`; `listen_time` on pause.
+10. Let it pass 30s: `track_qualified_stream` once. Let it end: `track_complete`.
+11. Press Next before 30s: `track_skip` with `played_seconds`. Press Next after 30s: still `track_skip` (note semantics).
+12. Enable repeat-one, let it end: new `track_play` with `autoplay=true`.
+13. Lock the screen / switch apps for 60s with audio playing: audio continues (platform-dependent); on return, `listen_time` with `reason=background` exists (or note if lost).
+14. Like a track (login required): `track_like`; unlike: `track_unlike`.
+15. Create playlist, add track, remove, delete; share link and copy: matching `playlist_*`, `share` events.
+16. Download a track and save offline: `file_download` / `save_offline`.
+17. Login, logout: `login`, `logout` (`sign_up` only for a new account).
+18. PWA: install, launch standalone, repeat steps 7–10; note any missing hits.
+19. Ad blocker (e.g. NextDNS/private DNS): app must not break; hits are expected to be lost.
+20. Multiple devices: same account on two devices → note two distinct users (no `user_id`).
+
+Record: device, OS/browser version, network, property, UTC time, pass/fail, and screenshots of DebugView (events + params).
+
+## 8. Break-an-event procedure (EXECUTED locally)
+
+Goal: prove the suite fails when an event breaks.
+
+1. On the local build, edit `client/src/lib/analytics/client.ts`:
+```ts
+// inside trackPageView
+return track("page_view_BROKEN", { ... });
+```
+2. Run:
+```bash
+npx playwright test e2e/analytics.spec.ts -g "SPA navigation"
+```
+3. **Observed:** FAIL — `Expected: >= 2, Received: 0` while waiting for `page_view` events; full output/screenshot/trace saved under `test-results/`.
+4. Revert the edit and re-run: **PASS** (`1 passed`).
+5. Repeat for `track_qualified_stream` when `E2E_TRACK_URL` is available: rename the event, run the playback spec, expect FAIL; revert.
+
+This only works when the tests target the broken build (`E2E_BASE_URL` for staging, or the local dev server).
+
+## 9. Evidence to attach when access exists
+
+- GA4 Admin screenshots: data streams, Google signals OFF, retention 14 months, enhanced measurement OFF, custom definitions, key events, internal traffic filter.
+- BigQuery: export config + row counts for the test window.
+- Network capture (HAR) before consent / after decline / after withdrawal.
+- Backend: test account `date_joined`, `Play` rows, and the comparison sheet.
+- CDN/proxy log export + the sessions comparison.
+- 5 VPN screenshots with DebugView geo.
+- Mobile screen recordings/DebugView screenshots.

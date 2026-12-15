@@ -193,6 +193,15 @@ export function SidebarNav({ onMobileClose }: SidebarNavProps) {
       ) : (
         <LoginDialog onSuccess={onMobileClose} />
       )}
+
+      <Link
+        href="/privacy"
+        onClick={onMobileClose}
+        data-testid="link-nav-privacy"
+        className="mt-3 block text-center text-[11px] text-muted-foreground/70 underline underline-offset-2 transition hover:text-foreground"
+      >
+        Privacy &amp; analytics
+      </Link>
     </div>
   );
 }

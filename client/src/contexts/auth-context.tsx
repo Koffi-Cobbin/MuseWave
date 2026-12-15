@@ -2,6 +2,7 @@ import { createContext, useContext, useState, useEffect, ReactNode } from "react
 import { API_ENDPOINTS, API_BASE_URL } from "@/lib/apiConfig";
 import { apiRequestJson } from "@/lib/queryClient";
 import { toCamelCaseObject } from "@/lib/caseTransform";
+import { trackLogin, trackLogout } from "@/lib/analytics/events";
 import type { User } from "../../../shared/schema";
 
 /**
@@ -130,6 +131,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (normalizedUser.email) localStorage.setItem("userEmail", normalizedUser.email);
         setUser(normalizedUser);
         setIsAuthenticated(true);
+        trackLogin("password");
       } else {
         throw new Error("Invalid response format");
       }
@@ -162,6 +164,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       localStorage.removeItem("refreshToken");
       localStorage.removeItem("userId");
       localStorage.removeItem("userEmail");
+      trackLogout();
     }
   };
 

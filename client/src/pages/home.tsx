@@ -11,6 +11,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { usePlayer } from "@/contexts/player-context";
+import { useSearchTracking } from "@/hooks/useSearchTracking";
 import { API_ENDPOINTS } from "@/lib/apiConfig";
 import { apiRequestJson } from "@/lib/queryClient";
 import { TrackCard } from "@/components/TrackCard";
@@ -96,6 +97,7 @@ const HOME_TRACK_LIMIT = 4;
 
 export default function Home() {
   const [query, setQuery] = useState("");
+  useSearchTracking("home", query);
   const [tracks, setTracks] = useState<Track[]>([]);
   const [artists, setArtists] = useState<ArtistRowData[]>([]);
   const [featuredItems, setFeaturedItems] = useState<FeaturedTrackItem[]>([]);

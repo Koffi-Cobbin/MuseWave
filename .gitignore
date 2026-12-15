@@ -8,3 +8,18 @@ vite.config.ts.*
 .opencode/
 # Firebase hosting build cache
 .firebase/
+.env
+.env*.local
+
+# Local service-account credentials (never commit)
+musewave-517603-85ace2cd9de8.json
+service-account*.json
+
+# Playwright artifacts
+playwright-report/
+test-results/
+blob-report/
+.playwright/
+
+# Local dev server logs
+*.log

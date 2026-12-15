@@ -12,6 +12,8 @@ import { LocalLibraryProvider } from "@/contexts/local-library-context";
 import { SidebarNav } from "@/components/SidebarNav";
 import PlayerBar from "@/components/PlayerBar";
 import BottomNav from "@/components/BottomNav";
+import { AnalyticsProvider } from "@/components/AnalyticsProvider";
+import { AnalyticsConsentBanner } from "@/components/AnalyticsConsentBanner";
 import NotFound from "@/pages/not-found";
 import Home from "@/pages/home";
 import Downloads from "@/pages/downloads";
@@ -29,6 +31,7 @@ import SharedPlaylist from "./pages/shared-playlist";
 import Dashboard from "./pages/dashboard";
 import MyAlbums from "./pages/albums";
 import AlbumDetail from "./pages/album-detail";
+import Privacy from "./pages/privacy";
 
 // Scrolls to top on every route change
 function ScrollToTop() {
@@ -60,6 +63,7 @@ function Router() {
         <Route path="/dashboard" component={Dashboard} />
         <Route path="/reset-password/:uid/:token" component={ResetPassword} />
         <Route path="/verify-email/:uidb64/:token" component={VerifyEmail} />
+        <Route path="/privacy" component={Privacy} />
         <Route component={NotFound} />
       </Switch>
     </>
@@ -69,6 +73,7 @@ function Router() {
 function App() {
   return (
     <QueryClientProvider client={queryClient}>
+      <AnalyticsProvider>
       <AuthProvider>
         <PlayerProvider>
           <PlaylistProvider>
@@ -89,12 +94,14 @@ function App() {
                   {/* Global overlays — rendered above all pages */}
                   <BottomNav />
                   <PlayerBar />
+                  <AnalyticsConsentBanner />
                 </TooltipProvider>
               </LocalLibraryProvider>
             </OfflineProvider>
           </PlaylistProvider>
         </PlayerProvider>
       </AuthProvider>
+      </AnalyticsProvider>
     </QueryClientProvider>
   );
 }

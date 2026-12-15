@@ -33,7 +33,31 @@ import { QueueSheet } from "@/components/QueueSheet";
 import { usePlayback } from "@/playback/usePlayback";
 import { restoreMuteIntent } from "@/playback/muteIntent";
 import { useMediaSession } from "@/hooks/useMediaSession";
+import {
+  trackPlay,
+  trackSkip,
+  trackQualifiedStream,
+  trackComplete,
+  trackListeningTime,
+  trackLike,
+  trackShare,
+  trackDownload,
+  trackSaveOffline,
+} from "@/lib/analytics/events";
 import type { Track } from "../../../shared/schema";
+
+// Stable per-session id used to upsert one backend Play row per qualified
+// stream. Returns null when the runtime has no crypto.randomUUID, in which
+// case the backend keeps its legacy "insert on every call" behaviour.
+function createClientPlayId(): string | null {
+  try {
+    return typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+      ? crypto.randomUUID()
+      : null;
+  } catch {
+    return null;
+  }
+}
 
 // ── Sub-components ────────────────────────────────────────────────────────────
 
@@ -209,7 +233,7 @@ function OverflowMenu({
 
 function PlayerBar() {
   const {
-    active, setActive, autoPlay, setAutoPlay, isPlaying, setIsPlaying,
+    active, setActive, setAutoPlay, isPlaying, setIsPlaying,
     isBuffering, setIsBuffering,
     playNext,
     skipNext, skipPrev,
@@ -337,13 +361,94 @@ function PlayerBar() {
   // from "user switched while playing" (Bug 2 fix).
   const gaplessActiveRef = useRef<string | null>(null);
 
-  const playSessionRef = useRef<{ trackId: string } | null>(null);
+  const playSessionRef = useRef<{ trackId: string; clientPlayId: string | null } | null>(null);
   const prevVolumeRef = useRef(1);
   const MIN_PLAY_SECONDS = 30;
 
+  // ── Analytics refs (one play/qualified event per track session) ──────────
+  const analyticsPlayTrackedRef = useRef<string | null>(null);
+  const analyticsQualifiedRef = useRef<string | null>(null);
+  const analyticsAutoplayRef = useRef(false);
+  const listenStartRef = useRef<number | null>(null);
+  const listenTrackRef = useRef<string | null>(null);
+
+  const flushListening = useCallback(
+    (reason: "pause" | "track_change" | "background" | "pagehide" | "ended") => {
+      const trackId = listenTrackRef.current;
+      const started = listenStartRef.current;
+      listenStartRef.current = null;
+      if (!trackId || started == null) return;
+      const seconds = Math.round((Date.now() - started) / 1000);
+      trackListeningTime({
+        trackId,
+        seconds,
+        reason,
+        offline: isOnline === false,
+      });
+    },
+    [isOnline],
+  );
+
+  // Flush the previous track's listening time and reset per-track flags.
+  useEffect(() => {
+    analyticsPlayTrackedRef.current = null;
+    analyticsQualifiedRef.current = null;
+    flushListening("track_change");
+    // Only react to an actual track change.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [active?.id]);
+
+  // Count a play once playback actually starts (not when a saved track is
+  // merely restored into the player on page load).
+  useEffect(() => {
+    const audio = audioRef.current;
+    if (!audio) return;
+
+    const handlePlaying = () => {
+      const track = activeRef.current;
+      if (!track) return;
+      listenTrackRef.current = track.id;
+      if (listenStartRef.current == null) listenStartRef.current = Date.now();
+      if (analyticsPlayTrackedRef.current === track.id) return;
+      analyticsPlayTrackedRef.current = track.id;
+      trackPlay({
+        trackId: track.id,
+        autoplay: analyticsAutoplayRef.current,
+        offline: isOnline === false,
+        queuePosition: queueIndex,
+      });
+      analyticsAutoplayRef.current = false;
+    };
+    const handlePause = () => flushListening("pause");
+    const handleEnded = () => flushListening("ended");
+    const handleVisibility = () => {
+      if (document.visibilityState === "hidden") flushListening("background");
+    };
+    const handlePageHide = () => flushListening("pagehide");
+
+    audio.addEventListener("playing", handlePlaying);
+    audio.addEventListener("pause", handlePause);
+    audio.addEventListener("ended", handleEnded);
+    document.addEventListener("visibilitychange", handleVisibility);
+    window.addEventListener("pagehide", handlePageHide);
+
+    return () => {
+      audio.removeEventListener("playing", handlePlaying);
+      audio.removeEventListener("pause", handlePause);
+      audio.removeEventListener("ended", handleEnded);
+      document.removeEventListener("visibilitychange", handleVisibility);
+      window.removeEventListener("pagehide", handlePageHide);
+    };
+  }, [isOnline, queueIndex, flushListening]);
+
   // ── Play recording (defined before ended handler which references it) ──
 
-  const recordPlay = useCallback(async (trackId: string, durationSec: number, completed: boolean) => {
+  const recordPlay = useCallback(async (
+    trackId: string,
+    durationSec: number,
+    completed: boolean,
+    clientPlayId?: string | null,
+  ) => {
     // Local imports have no server-side track/play record.
     if (isLocalTrackId(trackId)) return;
 
@@ -355,6 +460,7 @@ function PlayerBar() {
         duration: Math.round(durationSec),
         completed,
       };
+      if (clientPlayId) body.clientPlayId = clientPlayId;
       if (user?.id) body.userId = user.id;
       await fetch(`${API_BASE_URL}${API_ENDPOINTS.plays.create(trackId)}`, {
         method: "POST",
@@ -365,6 +471,33 @@ function PlayerBar() {
       // silent
     }
   }, [user?.id]);
+
+  // Qualified stream: mirrors the backend's 30-second play threshold.
+  //
+  // This is also where the backend Play row is written. Recording at the
+  // threshold (rather than only on track change/end) means a session that
+  // ends with a tab close still produces exactly one Play, matching GA4's
+  // track_qualified_stream. The same clientPlayId is re-sent on switch/end
+  // so the backend updates that row instead of inserting another.
+  useEffect(() => {
+    const track = activeRef.current;
+    if (!track || !isPlaying || currentTime < MIN_PLAY_SECONDS) return;
+    if (analyticsQualifiedRef.current === track.id) return;
+    analyticsQualifiedRef.current = track.id;
+    trackQualifiedStream({
+      trackId: track.id,
+      playedSeconds: Math.floor(currentTime),
+      thresholdSeconds: MIN_PLAY_SECONDS,
+      offline: isOnline === false,
+    });
+    const session = playSessionRef.current;
+    recordPlay(
+      track.id,
+      MIN_PLAY_SECONDS,
+      false,
+      session?.trackId === track.id ? session.clientPlayId : null,
+    );
+  }, [currentTime, isPlaying, isOnline, recordPlay]);
 
   // ── safePlay: muted play for non-gesture contexts (Bug C & D fix) ────────
   //
@@ -405,7 +538,27 @@ function PlayerBar() {
       const curActive = activeRef.current;
       if (curActive) {
         const playedSec = Math.floor(currentTimeRef.current);
-        if (playedSec > 0) recordPlay(curActive.id, playedSec, true);
+        if (playedSec > 0) {
+          const session = playSessionRef.current;
+          recordPlay(
+            curActive.id,
+            playedSec,
+            true,
+            session?.trackId === curActive.id ? session.clientPlayId : null,
+          );
+          trackComplete({
+            trackId: curActive.id,
+            playedSeconds: playedSec,
+            offline: isOnline === false,
+          });
+        }
+      }
+      flushListening("ended");
+
+      // The next track is started by us (auto-advance / gapless / repeat-one),
+      // so tag the following track_play as autoplay.
+      if (repeatModeRef.current === "one" || nextTrackRef.current) {
+        analyticsAutoplayRef.current = true;
       }
 
       const audio = audioRef.current;
@@ -452,7 +605,7 @@ function PlayerBar() {
         // If gapless play already started, the watcher skips nonGesturePlay.
       }
     };
-  }, [onEndedRef, activeRef, currentTimeRef, audioRef, repeatModeRef, playNextRef, recordPlay]);
+  }, [onEndedRef, activeRef, currentTimeRef, audioRef, repeatModeRef, playNextRef, recordPlay, flushListening, isOnline]);
 
   // ── Track the previous active ID so we don't re-play on isPlaying toggle ─
 
@@ -584,14 +737,37 @@ function PlayerBar() {
   // ── Wrapped skip handlers (state-only; watcher calls nonGesturePlay) ─────
 
   const handleSkipNext = useCallback(() => {
+    const track = activeRef.current;
+    analyticsAutoplayRef.current = false;
+    if (track) {
+      trackSkip({
+        trackId: track.id,
+        direction: "next",
+        playedSeconds: Math.floor(currentTimeRef.current),
+        offline: isOnline === false,
+      });
+    }
+    flushListening("track_change");
     skipNext();
-  }, [skipNext]);
+  }, [skipNext, flushListening, isOnline]);
 
   const handleSkipPrev = useCallback(() => {
+    const track = activeRef.current;
+    analyticsAutoplayRef.current = false;
+    if (track) {
+      trackSkip({
+        trackId: track.id,
+        direction: "previous",
+        playedSeconds: Math.floor(currentTimeRef.current),
+        offline: isOnline === false,
+      });
+    }
+    flushListening("track_change");
     skipPrev();
-  }, [skipPrev]);
+  }, [skipPrev, flushListening, isOnline]);
 
   const handlePlayTrack = useCallback((track: Track) => {
+    analyticsAutoplayRef.current = false;
     playTrack(track);
   }, [playTrack]);
 
@@ -652,13 +828,16 @@ function PlayerBar() {
     if (prevSession && prevSession.trackId !== active?.id) {
       const playedSec = Math.floor(currentTimeRef.current);
       if (playedSec >= MIN_PLAY_SECONDS) {
-        recordPlay(prevSession.trackId, playedSec, false);
+        recordPlay(prevSession.trackId, playedSec, false, prevSession.clientPlayId);
       }
     }
-    if (active?.id) {
-      playSessionRef.current = { trackId: active.id };
-    } else {
+    // Only mint a new session id when the track actually changes. This effect
+    // can re-run because `recordPlay` changes with the signed-in user; reusing
+    // the existing id keeps the 30s row and its switch/end update as one row.
+    if (!active?.id) {
       playSessionRef.current = null;
+    } else if (prevSession?.trackId !== active.id) {
+      playSessionRef.current = { trackId: active.id, clientPlayId: createClientPlayId() };
     }
   }, [active?.id, recordPlay]);
 
@@ -884,6 +1063,7 @@ function PlayerBar() {
     }
     setIsLiking(true);
     const wasLiked = isLiked;
+    const trackId = active.id;
     setIsLiked(!wasLiked);
     try {
       const res = await fetch(`${API_BASE_URL}${API_ENDPOINTS.likes.create(active.id)}`, {
@@ -895,6 +1075,7 @@ function PlayerBar() {
         body: JSON.stringify({ userId: user.id }),
       });
       if (!res.ok) throw new Error();
+      trackLike(trackId, !wasLiked);
     } catch {
       setIsLiked(wasLiked);
       toast({ title: "Could not update like", variant: "destructive" });
@@ -914,6 +1095,7 @@ function PlayerBar() {
     setIsDownloading(true);
     try {
       await downloadTrack(active.id, `${active.artist} - ${active.title}.${active.audioFormat || "mp3"}`);
+      trackDownload(active.id, "player");
       toast({ title: "Download started", description: `${active.title} is downloading.` });
     } catch {
       toast({ title: "Download failed", description: "Unable to download this track. It may be private.", variant: "destructive" });
@@ -933,6 +1115,7 @@ function PlayerBar() {
     setIsSavingOffline(true);
     try {
       await downloadForOffline(active);
+      trackSaveOffline(active.id);
       toast({ title: "Saved offline", description: `${active.title} is available offline.` });
     } catch {
       toast({ title: "Save failed", description: "Unable to save this track offline.", variant: "destructive" });
@@ -952,9 +1135,13 @@ function PlayerBar() {
     const title = active ? `${active.title} by ${active.artist}` : "MuseWave";
     const text = active ? `Check out "${active.title}" by ${active.artist} on MuseWave!` : "Discover indie music on MuseWave!";
     if (navigator.share) {
-      try { await navigator.share({ title, text, url }); } catch { /* cancelled */ }
+      try {
+        await navigator.share({ title, text, url });
+        if (active) trackShare("track", "native", { trackId: active.id });
+      } catch { /* cancelled */ }
     } else {
       await navigator.clipboard.writeText(url).catch(() => {});
+      if (active) trackShare("track", "copy", { trackId: active.id });
       toast({ title: "Link copied!", description: "Share link copied to clipboard." });
     }
   };
@@ -968,6 +1155,7 @@ function PlayerBar() {
     }
     const url = active ? `${window.location.origin}/artist/${active.artistSlug}` : window.location.href;
     await navigator.clipboard.writeText(url).catch(() => {});
+    if (active) trackShare("track", "copy", { trackId: active.id });
     toast({ title: "Link copied!", description: "Link copied to clipboard." });
   };
 

@@ -10,7 +10,10 @@
     "start": "cross-env NODE_ENV=production node dist/index.cjs",
     "check": "tsc",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "e2e": "playwright test",
+    "e2e:analytics": "playwright test e2e/analytics.spec.ts",
+    "ga4:audit": "node script/ga4-audit.mjs"
   },
   "dependencies": {
     "@hookform/resolvers": "^3.10.0",
@@ -86,6 +89,7 @@
     "zod-validation-error": "^3.4.0"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.0",
     "@tailwindcss/vite": "^4.1.14",
     "@types/connect-pg-simple": "^7.0.3",
     "@types/express": "^5.0.0",

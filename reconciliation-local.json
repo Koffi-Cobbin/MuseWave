@@ -1,0 +1,707 @@
+{
+  "generatedAt": "2026-12-13T07:53:40.744Z",
+  "baseUrl": "http://127.0.0.1:5000",
+  "apiUrl": "http://127.0.0.1:8000",
+  "trackId": "3133fcb6-06aa-460e-843d-199b640ec308",
+  "passwordHint": "MuseWaveTest!2026",
+  "accounts": [
+    {
+      "label": "A",
+      "displayName": "GA Test A",
+      "email": "ga.test.a@musewave.local"
+    },
+    {
+      "label": "B",
+      "displayName": "GA Test B",
+      "email": "ga.test.b@musewave.local"
+    }
+  ],
+  "results": [
+    {
+      "account": {
+        "label": "A",
+        "displayName": "GA Test A",
+        "email": "ga.test.a@musewave.local"
+      },
+      "url": "http://127.0.0.1:5000/?test=1&ga_debug=1",
+      "signUpState": {
+        "consent": "granted",
+        "gtagLoaded": true,
+        "traffic": "test",
+        "dispatched": 3,
+        "queued": 0,
+        "events": [
+          {
+            "name": "page_view",
+            "params": {
+              "page_path": "/",
+              "page_title": "MuseWave",
+              "page_location": "http://127.0.0.1:5000/",
+              "traffic_type": "test",
+              "debug_mode": true
+            },
+            "ts": 1797148332942,
+            "traffic": "test",
+            "blocked": true
+          },
+          {
+            "name": "page_view",
+            "params": {
+              "page_path": "/",
+              "page_title": "MuseWave",
+              "page_location": "http://127.0.0.1:5000/",
+              "traffic_type": "test",
+              "debug_mode": true
+            },
+            "ts": 1797148332984,
+            "traffic": "test",
+            "blocked": true
+          },
+          {
+            "name": "page_view",
+            "params": {
+              "page_path": "/",
+              "page_title": "MuseWave",
+              "page_location": "http://127.0.0.1:5000/",
+              "traffic_type": "test",
+              "debug_mode": true
+            },
+            "ts": 1797148334351,
+            "traffic": "test"
+          },
+          {
+            "name": "login",
+            "params": {
+              "method": "password",
+              "traffic_type": "test",
+              "debug_mode": true
+            },
+            "ts": 1797148337840,
+            "traffic": "test"
+          },
+          {
+            "name": "sign_up",
+            "params": {
+              "method": "password",
+              "traffic_type": "test",
+              "debug_mode": true
+            },
+            "ts": 1797148337850,
+            "traffic": "test"
+          }
+        ]
+      },
+      "qualifiedState": {
+        "consent": "granted",
+        "gtagLoaded": true,
+        "traffic": "test",
+        "dispatched": 6,
+        "queued": 0,
+        "events": [
+          {
+            "name": "page_view",
+            "params": {
+              "page_path": "/",
+              "page_title": "MuseWave",
+              "page_location": "http://127.0.0.1:5000/",
+              "traffic_type": "test",
+              "debug_mode": true
+            },
+            "ts": 1797148332942,
+            "traffic": "test",
+            "blocked": true
+          },
+          {
+            "name": "page_view",
+            "params": {
+              "page_path": "/",
+              "page_title": "MuseWave",
+              "page_location": "http://127.0.0.1:5000/",
+              "traffic_type": "test",
+              "debug_mode": true
+            },
+            "ts": 1797148332984,
+            "traffic": "test",
+            "blocked": true
+          },
+          {
+            "name": "page_view",
+            "params": {
+              "page_path": "/",
+              "page_title": "MuseWave",
+              "page_location": "http://127.0.0.1:5000/",
+              "traffic_type": "test",
+              "debug_mode": true
+            },
+            "ts": 1797148334351,
+            "traffic": "test"
+          },
+          {
+            "name": "login",
+            "params": {
+              "method": "password",
+              "traffic_type": "test",
+              "debug_mode": true
+            },
+            "ts": 1797148337840,
+            "traffic": "test"
+          },
+          {
+            "name": "sign_up",
+            "params": {
+              "method": "password",
+              "traffic_type": "test",
+              "debug_mode": true
+            },
+            "ts": 1797148337850,
+            "traffic": "test"
+          },
+          {
+            "name": "search",
+            "params": {
+              "search_term": "Analytics Test Track",
+              "surface": "home",
+              "traffic_type": "test",
+              "debug_mode": true
+            },
+            "ts": 1797148339930,
+            "traffic": "test"
+          },
+          {
+            "name": "track_play",
+            "params": {
+              "track_id": "3133fcb6-06aa-460e-843d-199b640ec308",
+              "autoplay": false,
+              "offline": false,
+              "queue_position": 0,
+              "traffic_type": "test",
+              "debug_mode": true
+            },
+            "ts": 1797148341912,
+            "traffic": "test"
+          },
+          {
+            "name": "track_qualified_stream",
+            "params": {
+              "track_id": "3133fcb6-06aa-460e-843d-199b640ec308",
+              "played_seconds": 30,
+              "threshold_seconds": 30,
+              "offline": false,
+              "traffic_type": "test",
+              "debug_mode": true
+            },
+            "ts": 1797148372406,
+            "traffic": "test"
+          }
+        ]
+      },
+      "audioAtQualified": [
+        {
+          "src": "https://res.cloudinary.com/dzavrzknt/video/upload/v1777734368/track_249b2173-55fe-4926-afea-9c1f5f2de028_audio.mp3",
+          "currentTime": 33.549412,
+          "duration": 192.759979,
+          "paused": false,
+          "muted": false,
+          "readyState": 4
+        },
+        {
+          "src": "",
+          "currentTime": 0,
+          "duration": null,
+          "paused": true,
+          "muted": false,
+          "readyState": 0
+        }
+      ],
+      "postSwitchState": null,
+      "audioAfterSwitch": null,
+      "googleRequests": [
+        {
+          "method": "GET",
+          "url": "https://www.googletagmanager.com/gtag/js?id=G-M68ZW4NXEG"
+        },
+        {
+          "method": "POST",
+          "url": "https://www.google-analytics.com/g/collect?v=2&tid=G-M68ZW4NXEG&gtm=45je6c91v9327434510za208zd9327434510xf1&_p=1797148334344&gcd=13l3l3l3l1l1&npa=0&dma=0&cid=1863639329.1797148336&frm=0&ngs=1&pscdl=noapi&rcb=15&sr=1280x720&uaa=x86&uab=64&uafvl=Not)A%253BBrand%3B99.0.0.0%7CChromium%3B160.0.8195.19&uam=&uamb=0&uap=Windows&uapv=19.0.0&uaw=0&ul=en-us&_s=1&tag_exp=115616985~115938466~115938469~120385422~121049589~124706729~124706737&sid=1797148335&sct=1&seg=0&dl=http%3A%2F%2F127.0.0.1%2F%3Ftest%3D1%26ga_debug%3D1&dt=&en=page_view&_fv=1&_nsi=1&_ss=1&tfd=8844"
+        },
+        {
+          "method": "POST",
+          "url": "https://www.google-analytics.com/g/collect?v=2&tid=G-M68ZW4NXEG&gtm=45je6c91v9327434510za200zd9327434510xf1&_p=1797148334344&gcs=G101&gcd=13q3v3q3q5l1&npa=1&dma_cps=-&dma=0&_eu=AAAAAAQ&cid=1863639329.1797148336&frm=0&ngs=1&pscdl=denied&rcb=15&sr=1280x720&tt=test&uaa=x86&uab=64&uafvl=Not)A%253BBrand%3B99.0.0.0%7CChromium%3B160.0.8195.19&uam=&uamb=0&uap=Windows&uapv=19.0.0&uaw=0&ul=en-us&tag_exp=115616985~115938466~115938469~120385422~121049589~124706729~124706737&dt=&dl=http%3A%2F%2F127.0.0.1%2F%3Ftest%3D1%26ga_debug%3D1&sid=1797148335&sct=1&seg=1&_tu=AAAAABg&_s=2&tfd=13879"
+        },
+        {
+          "method": "POST",
+          "url": "https://www.google-analytics.com/g/collect?v=2&tid=G-M68ZW4NXEG&gtm=45je6c91v9327434510za200zd9327434510xf1&_p=1797148334344&gcs=G101&gcd=13q3v3q3q5l1&npa=1&dma_cps=-&dma=0&_eu=AAAAAAQ&cid=1863639329.1797148336&frm=0&ngs=1&pscdl=denied&rcb=15&sr=1280x720&tt=test&uaa=x86&uab=64&uafvl=Not)A%253BBrand%3B99.0.0.0%7CChromium%3B160.0.8195.19&uam=&uamb=0&uap=Windows&uapv=19.0.0&uaw=0&ul=en-us&_s=3&tag_exp=115616985~115938466~115938469~120385422~121049589~124706729~124706737&sid=1797148335&sct=1&seg=1&dl=http%3A%2F%2F127.0.0.1%2F%3Ftest%3D1%26ga_debug%3D1&dt=&_tu=AAAAABg&en=track_play&_ee=1&ep.track_id=3133fcb6-06aa-460e-843d-199b640ec308&ep.autoplay=false&ep.offline=false&epn.queue_position=0&ep.debug_mode=true&_et=1984&tfd=20238"
+        },
+        {
+          "method": "POST",
+          "url": "https://www.google-analytics.com/g/collect?v=2&tid=G-M68ZW4NXEG&gtm=45je6c91v9327434510za200zd9327434510xf1&_p=1797148334344&gcs=G101&gcd=13q3v3q3q5l1&npa=1&dma_cps=-&dma=0&_eu=AAAAAAQ&cid=1863639329.1797148336&frm=0&ngs=1&pscdl=denied&rcb=15&sr=1280x720&tt=test&uaa=x86&uab=64&uafvl=Not)A%253BBrand%3B99.0.0.0%7CChromium%3B160.0.8195.19&uam=&uamb=0&uap=Windows&uapv=19.0.0&uaw=0&ul=en-us&_s=4&tag_exp=115616985~115938466~115938469~120385422~121049589~124706729~124706737&sid=1797148335&sct=1&seg=1&dl=http%3A%2F%2F127.0.0.1%2F%3Ftest%3D1%26ga_debug%3D1&dt=&_tu=AAAAABg&en=track_qualified_stream&_ee=1&ep.track_id=3133fcb6-06aa-460e-843d-199b640ec308&epn.played_seconds=30&epn.threshold_seconds=30&ep.offline=false&ep.debug_mode=true&_et=30413&tfd=48979"
+        },
+        {
+          "method": "POST",
+          "url": "https://www.google-analytics.com/g/collect?v=2&tid=G-M68ZW4NXEG&gtm=45je6c91v9327434510za200zd9327434510xf1&_p=1797148334344&gcs=G101&gcd=13q3v3q3q5l1&npa=1&dma_cps=-&dma=0&_eu=AAAAAAQ&cid=1863639329.1797148336&frm=0&ngs=1&pscdl=denied&rcb=15&sr=1280x720&uaa=x86&uab=64&uafvl=Not)A%253BBrand%3B99.0.0.0%7CChromium%3B160.0.8195.19&uam=&uamb=0&uap=Windows&uapv=19.0.0&uaw=0&ul=en-us&_s=5&tag_exp=115616985~115938466~115938469~120385422~121049589~124706729~124706737&sid=1797148335&sct=1&seg=1&dl=http%3A%2F%2F127.0.0.1%2F%3Ftest%3D1%26ga_debug%3D1&dt=&_tu=AAAAABg&en=user_engagement&_et=3370&tfd=48980"
+        },
+        {
+          "method": "POST",
+          "url": "https://www.google-analytics.com/g/collect?v=2&tid=G-M68ZW4NXEG&gtm=45je6c91v9327434510za200zd9327434510xf1&_p=1797148334344&gcs=G101&gcd=13q3v3q3q5l1&npa=1&dma_cps=-&dma=0&_eu=AAAAAAQ&cid=1863639329.1797148336&frm=0&ngs=1&pscdl=denied&rcb=15&sr=1280x720&tt=test&uaa=x86&uab=64&uafvl=Not)A%253BBrand%3B99.0.0.0%7CChromium%3B160.0.8195.19&uam=&uamb=0&uap=Windows&uapv=19.0.0&uaw=0&ul=en-us&_s=6&tag_exp=115616985~115938466~115938469~120385422~121049589~124706729~124706737&sid=1797148335&sct=1&seg=1&dl=http%3A%2F%2F127.0.0.1%2F%3Ftest%3D1%26ga_debug%3D1&dt=&_tu=AAAAABg&en=listen_time&_ee=1&ep.track_id=3133fcb6-06aa-460e-843d-199b640ec308&epn.seconds=34&ep.reason=pagehide&ep.offline=false&ep.debug_mode=true&_et=2&tfd=48988"
+        }
+      ],
+      "apiCalls": [
+        {
+          "phase": "request",
+          "method": "GET",
+          "path": "/api/tracks?published=true"
+        },
+        {
+          "phase": "request",
+          "method": "GET",
+          "path": "/api/artists/trending"
+        },
+        {
+          "phase": "request",
+          "method": "GET",
+          "path": "/api/featured-tracks"
+        },
+        {
+          "phase": "request",
+          "method": "GET",
+          "path": "/api/tracks?published=true"
+        },
+        {
+          "phase": "request",
+          "method": "GET",
+          "path": "/api/artists/trending"
+        },
+        {
+          "phase": "request",
+          "method": "GET",
+          "path": "/api/featured-tracks"
+        },
+        {
+          "phase": "response",
+          "status": 200,
+          "method": "GET",
+          "path": "/api/featured-tracks"
+        },
+        {
+          "phase": "response",
+          "status": 200,
+          "method": "GET",
+          "path": "/api/featured-tracks"
+        },
+        {
+          "phase": "response",
+          "status": 200,
+          "method": "GET",
+          "path": "/api/tracks?published=true"
+        },
+        {
+          "phase": "response",
+          "status": 200,
+          "method": "GET",
+          "path": "/api/artists/trending"
+        },
+        {
+          "phase": "response",
+          "status": 200,
+          "method": "GET",
+          "path": "/api/tracks?published=true"
+        },
+        {
+          "phase": "response",
+          "status": 200,
+          "method": "GET",
+          "path": "/api/artists/trending"
+        },
+        {
+          "phase": "request",
+          "method": "POST",
+          "path": "/api/users/create"
+        },
+        {
+          "phase": "response",
+          "status": 201,
+          "method": "POST",
+          "path": "/api/users/create"
+        },
+        {
+          "phase": "request",
+          "method": "POST",
+          "path": "/api/users/login"
+        },
+        {
+          "phase": "response",
+          "status": 200,
+          "method": "POST",
+          "path": "/api/users/login"
+        },
+        {
+          "phase": "request",
+          "method": "GET",
+          "path": "/api/playlists"
+        },
+        {
+          "phase": "response",
+          "status": 200,
+          "method": "GET",
+          "path": "/api/playlists"
+        },
+        {
+          "phase": "request",
+          "method": "GET",
+          "path": "/api/tracks/3133fcb6-06aa-460e-843d-199b640ec308/like/fce09f63-708a-43b6-89aa-4045bc45f36a"
+        },
+        {
+          "phase": "response",
+          "status": 200,
+          "method": "GET",
+          "path": "/api/tracks/3133fcb6-06aa-460e-843d-199b640ec308/like/fce09f63-708a-43b6-89aa-4045bc45f36a"
+        }
+      ],
+      "consoleErrors": [],
+      "pageErrors": []
+    },
+    {
+      "account": {
+        "label": "B",
+        "displayName": "GA Test B",
+        "email": "ga.test.b@musewave.local"
+      },
+      "url": "http://127.0.0.1:5000/?test=1&ga_debug=1",
+      "signUpState": {
+        "consent": "granted",
+        "gtagLoaded": true,
+        "traffic": "test",
+        "dispatched": 3,
+        "queued": 0,
+        "events": [
+          {
+            "name": "page_view",
+            "params": {
+              "page_path": "/",
+              "page_title": "MuseWave",
+              "page_location": "http://127.0.0.1:5000/",
+              "traffic_type": "test",
+              "debug_mode": true
+            },
+            "ts": 1797148377616,
+            "traffic": "test",
+            "blocked": true
+          },
+          {
+            "name": "page_view",
+            "params": {
+              "page_path": "/",
+              "page_title": "MuseWave",
+              "page_location": "http://127.0.0.1:5000/",
+              "traffic_type": "test",
+              "debug_mode": true
+            },
+            "ts": 1797148377640,
+            "traffic": "test",
+            "blocked": true
+          },
+          {
+            "name": "page_view",
+            "params": {
+              "page_path": "/",
+              "page_title": "MuseWave",
+              "page_location": "http://127.0.0.1:5000/",
+              "traffic_type": "test",
+              "debug_mode": true
+            },
+            "ts": 1797148377945,
+            "traffic": "test"
+          },
+          {
+            "name": "login",
+            "params": {
+              "method": "password",
+              "traffic_type": "test",
+              "debug_mode": true
+            },
+            "ts": 1797148381230,
+            "traffic": "test"
+          },
+          {
+            "name": "sign_up",
+            "params": {
+              "method": "password",
+              "traffic_type": "test",
+              "debug_mode": true
+            },
+            "ts": 1797148381242,
+            "traffic": "test"
+          }
+        ]
+      },
+      "qualifiedState": {
+        "consent": "granted",
+        "gtagLoaded": true,
+        "traffic": "test",
+        "dispatched": 6,
+        "queued": 0,
+        "events": [
+          {
+            "name": "page_view",
+            "params": {
+              "page_path": "/",
+              "page_title": "MuseWave",
+              "page_location": "http://127.0.0.1:5000/",
+              "traffic_type": "test",
+              "debug_mode": true
+            },
+            "ts": 1797148377616,
+            "traffic": "test",
+            "blocked": true
+          },
+          {
+            "name": "page_view",
+            "params": {
+              "page_path": "/",
+              "page_title": "MuseWave",
+              "page_location": "http://127.0.0.1:5000/",
+              "traffic_type": "test",
+              "debug_mode": true
+            },
+            "ts": 1797148377640,
+            "traffic": "test",
+            "blocked": true
+          },
+          {
+            "name": "page_view",
+            "params": {
+              "page_path": "/",
+              "page_title": "MuseWave",
+              "page_location": "http://127.0.0.1:5000/",
+              "traffic_type": "test",
+              "debug_mode": true
+            },
+            "ts": 1797148377945,
+            "traffic": "test"
+          },
+          {
+            "name": "login",
+            "params": {
+              "method": "password",
+              "traffic_type": "test",
+              "debug_mode": true
+            },
+            "ts": 1797148381230,
+            "traffic": "test"
+          },
+          {
+            "name": "sign_up",
+            "params": {
+              "method": "password",
+              "traffic_type": "test",
+              "debug_mode": true
+            },
+            "ts": 1797148381242,
+            "traffic": "test"
+          },
+          {
+            "name": "search",
+            "params": {
+              "search_term": "Analytics Test Track",
+              "surface": "home",
+              "traffic_type": "test",
+              "debug_mode": true
+            },
+            "ts": 1797148383291,
+            "traffic": "test"
+          },
+          {
+            "name": "track_play",
+            "params": {
+              "track_id": "3133fcb6-06aa-460e-843d-199b640ec308",
+              "autoplay": false,
+              "offline": false,
+              "queue_position": 0,
+              "traffic_type": "test",
+              "debug_mode": true
+            },
+            "ts": 1797148385074,
+            "traffic": "test"
+          },
+          {
+            "name": "track_qualified_stream",
+            "params": {
+              "track_id": "3133fcb6-06aa-460e-843d-199b640ec308",
+              "played_seconds": 30,
+              "threshold_seconds": 30,
+              "offline": false,
+              "traffic_type": "test",
+              "debug_mode": true
+            },
+            "ts": 1797148415595,
+            "traffic": "test"
+          }
+        ]
+      },
+      "audioAtQualified": [
+        {
+          "src": "https://res.cloudinary.com/dzavrzknt/video/upload/v1777734368/track_249b2173-55fe-4926-afea-9c1f5f2de028_audio.mp3",
+          "currentTime": 33.538174,
+          "duration": 192.759979,
+          "paused": false,
+          "muted": false,
+          "readyState": 4
+        },
+        {
+          "src": "",
+          "currentTime": 0,
+          "duration": null,
+          "paused": true,
+          "muted": false,
+          "readyState": 0
+        }
+      ],
+      "postSwitchState": null,
+      "audioAfterSwitch": null,
+      "googleRequests": [
+        {
+          "method": "GET",
+          "url": "https://www.googletagmanager.com/gtag/js?id=G-M68ZW4NXEG"
+        },
+        {
+          "method": "POST",
+          "url": "https://www.google-analytics.com/g/collect?v=2&tid=G-M68ZW4NXEG&gtm=45je6ca0h2v9327434510za208zd9327434510xf1&_p=1797148377939&gcd=13l3l3l3l1l1&npa=0&dma=0&cid=2021379387.1797148379&frm=0&ngs=1&pscdl=noapi&rcb=19&sr=1280x720&uaa=x86&uab=64&uafvl=Not)A%253BBrand%3B99.0.0.0%7CChromium%3B160.0.8195.19&uam=&uamb=0&uap=Windows&uapv=19.0.0&uaw=0&ul=en-us&_s=1&tag_exp=115938465~115938469~120385422~121049589~124706729~124706737~124896445&sid=1797148379&sct=1&seg=0&dl=http%3A%2F%2F127.0.0.1%2F%3Ftest%3D1%26ga_debug%3D1&dt=&en=page_view&_fv=1&_nsi=1&_ss=1&tfd=3018"
+        },
+        {
+          "method": "POST",
+          "url": "https://www.google-analytics.com/g/collect?v=2&tid=G-M68ZW4NXEG&gtm=45je6ca0h2v9327434510za200zd9327434510xf1&_p=1797148377939&gcs=G101&gcd=13q3v3q3q5l1&npa=1&dma_cps=-&dma=0&_eu=AAAAAAQ&cid=2021379387.1797148379&frm=0&ngs=1&pscdl=denied&rcb=19&sr=1280x720&tt=test&uaa=x86&uab=64&uafvl=Not)A%253BBrand%3B99.0.0.0%7CChromium%3B160.0.8195.19&uam=&uamb=0&uap=Windows&uapv=19.0.0&uaw=0&ul=en-us&tag_exp=115938465~115938469~120385422~121049589~124706729~124706737~124896445&dt=&dl=http%3A%2F%2F127.0.0.1%2F%3Ftest%3D1%26ga_debug%3D1&sid=1797148379&sct=1&seg=1&_tu=AAAAABg&_s=2&tfd=8038"
+        },
+        {
+          "method": "POST",
+          "url": "https://www.google-analytics.com/g/collect?v=2&tid=G-M68ZW4NXEG&gtm=45je6ca0h2v9327434510za200zd9327434510xf1&_p=1797148377939&gcs=G101&gcd=13q3v3q3q5l1&npa=1&dma_cps=-&dma=0&_eu=AAAAAAQ&cid=2021379387.1797148379&frm=0&ngs=1&pscdl=denied&rcb=19&sr=1280x720&tt=test&uaa=x86&uab=64&uafvl=Not)A%253BBrand%3B99.0.0.0%7CChromium%3B160.0.8195.19&uam=&uamb=0&uap=Windows&uapv=19.0.0&uaw=0&ul=en-us&_s=3&tag_exp=115938465~115938469~120385422~121049589~124706729~124706737~124896445&sid=1797148379&sct=1&seg=1&dl=http%3A%2F%2F127.0.0.1%2F%3Ftest%3D1%26ga_debug%3D1&dt=&_tu=AAAAABg&en=track_play&_ee=1&ep.track_id=3133fcb6-06aa-460e-843d-199b640ec308&ep.autoplay=false&ep.offline=false&epn.queue_position=0&ep.debug_mode=true&_et=1776&tfd=13971"
+        },
+        {
+          "method": "POST",
+          "url": "https://www.google-analytics.com/g/collect?v=2&tid=G-M68ZW4NXEG&gtm=45je6ca0h2v9327434510za200zd9327434510xf1&_p=1797148377939&gcs=G101&gcd=13q3v3q3q5l1&npa=1&dma_cps=-&dma=0&_eu=AAAAAAQ&cid=2021379387.1797148379&frm=0&ngs=1&pscdl=denied&rcb=19&sr=1280x720&tt=test&uaa=x86&uab=64&uafvl=Not)A%253BBrand%3B99.0.0.0%7CChromium%3B160.0.8195.19&uam=&uamb=0&uap=Windows&uapv=19.0.0&uaw=0&ul=en-us&_s=4&tag_exp=115938465~115938469~120385422~121049589~124706729~124706737~124896445&sid=1797148379&sct=1&seg=1&dl=http%3A%2F%2F127.0.0.1%2F%3Ftest%3D1%26ga_debug%3D1&dt=&_tu=AAAAABg&en=track_qualified_stream&_ee=1&ep.track_id=3133fcb6-06aa-460e-843d-199b640ec308&epn.played_seconds=30&epn.threshold_seconds=30&ep.offline=false&ep.debug_mode=true&_et=30516&tfd=43973"
+        },
+        {
+          "method": "POST",
+          "url": "https://www.google-analytics.com/g/collect?v=2&tid=G-M68ZW4NXEG&gtm=45je6ca0h2v9327434510za200zd9327434510xf1&_p=1797148377939&gcs=G101&gcd=13q3v3q3q5l1&npa=1&dma_cps=-&dma=0&_eu=AAAAAAQ&cid=2021379387.1797148379&frm=0&ngs=1&pscdl=denied&rcb=19&sr=1280x720&uaa=x86&uab=64&uafvl=Not)A%253BBrand%3B99.0.0.0%7CChromium%3B160.0.8195.19&uam=&uamb=0&uap=Windows&uapv=19.0.0&uaw=0&ul=en-us&_s=5&tag_exp=115938465~115938469~120385422~121049589~124706729~124706737~124896445&sid=1797148379&sct=1&seg=1&dl=http%3A%2F%2F127.0.0.1%2F%3Ftest%3D1%26ga_debug%3D1&dt=&_tu=AAAAABg&en=user_engagement&_et=4479&tfd=43974"
+        },
+        {
+          "method": "POST",
+          "url": "https://www.google-analytics.com/g/collect?v=2&tid=G-M68ZW4NXEG&gtm=45je6ca0h2v9327434510za200zd9327434510xf1&_p=1797148377939&gcs=G101&gcd=13q3v3q3q5l1&npa=1&dma_cps=-&dma=0&_eu=AAAAAAQ&cid=2021379387.1797148379&frm=0&ngs=1&pscdl=denied&rcb=19&sr=1280x720&tt=test&uaa=x86&uab=64&uafvl=Not)A%253BBrand%3B99.0.0.0%7CChromium%3B160.0.8195.19&uam=&uamb=0&uap=Windows&uapv=19.0.0&uaw=0&ul=en-us&_s=6&tag_exp=115938465~115938469~120385422~121049589~124706729~124706737~124896445&sid=1797148379&sct=1&seg=1&dl=http%3A%2F%2F127.0.0.1%2F%3Ftest%3D1%26ga_debug%3D1&dt=&_tu=AAAAABg&en=listen_time&_ee=1&ep.track_id=3133fcb6-06aa-460e-843d-199b640ec308&epn.seconds=35&ep.reason=pagehide&ep.offline=false&ep.debug_mode=true&_et=3&tfd=43987"
+        }
+      ],
+      "apiCalls": [
+        {
+          "phase": "request",
+          "method": "GET",
+          "path": "/api/tracks?published=true"
+        },
+        {
+          "phase": "request",
+          "method": "GET",
+          "path": "/api/artists/trending"
+        },
+        {
+          "phase": "request",
+          "method": "GET",
+          "path": "/api/featured-tracks"
+        },
+        {
+          "phase": "request",
+          "method": "GET",
+          "path": "/api/tracks?published=true"
+        },
+        {
+          "phase": "request",
+          "method": "GET",
+          "path": "/api/artists/trending"
+        },
+        {
+          "phase": "request",
+          "method": "GET",
+          "path": "/api/featured-tracks"
+        },
+        {
+          "phase": "response",
+          "status": 200,
+          "method": "GET",
+          "path": "/api/featured-tracks"
+        },
+        {
+          "phase": "response",
+          "status": 200,
+          "method": "GET",
+          "path": "/api/tracks?published=true"
+        },
+        {
+          "phase": "response",
+          "status": 200,
+          "method": "GET",
+          "path": "/api/featured-tracks"
+        },
+        {
+          "phase": "response",
+          "status": 200,
+          "method": "GET",
+          "path": "/api/artists/trending"
+        },
+        {
+          "phase": "response",
+          "status": 200,
+          "method": "GET",
+          "path": "/api/tracks?published=true"
+        },
+        {
+          "phase": "response",
+          "status": 200,
+          "method": "GET",
+          "path": "/api/artists/trending"
+        },
+        {
+          "phase": "request",
+          "method": "POST",
+          "path": "/api/users/create"
+        },
+        {
+          "phase": "response",
+          "status": 201,
+          "method": "POST",
+          "path": "/api/users/create"
+        },
+        {
+          "phase": "request",
+          "method": "POST",
+          "path": "/api/users/login"
+        },
+        {
+          "phase": "response",
+          "status": 200,
+          "method": "POST",
+          "path": "/api/users/login"
+        },
+        {
+          "phase": "request",
+          "method": "GET",
+          "path": "/api/playlists"
+        },
+        {
+          "phase": "response",
+          "status": 200,
+          "method": "GET",
+          "path": "/api/playlists"
+        },
+        {
+          "phase": "request",
+          "method": "GET",
+          "path": "/api/tracks/3133fcb6-06aa-460e-843d-199b640ec308/like/51ca5a1e-b62f-433b-bfe9-4006da6aa57c"
+        },
+        {
+          "phase": "response",
+          "status": 200,
+          "method": "GET",
+          "path": "/api/tracks/3133fcb6-06aa-460e-843d-199b640ec308/like/51ca5a1e-b62f-433b-bfe9-4006da6aa57c"
+        }
+      ],
+      "consoleErrors": [],
+      "pageErrors": []
+    }
+  ]
+}

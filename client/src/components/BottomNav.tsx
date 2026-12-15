@@ -148,6 +148,16 @@ function AccountSheet({
                   </div>
                 </div>
               )}
+              <div className="mt-4 text-center">
+                <Link
+                  href="/privacy"
+                  onClick={onClose}
+                  data-testid="link-account-privacy"
+                  className="text-[11px] text-muted-foreground/70 underline underline-offset-2 transition hover:text-foreground"
+                >
+                  Privacy &amp; analytics
+                </Link>
+              </div>
             </div>
           </motion.div>
         </>

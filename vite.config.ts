@@ -17,6 +17,10 @@ export default defineConfig({
     },
   },
   root: path.resolve(import.meta.dirname, "client"),
+  // The project keeps a single `.env` at the repository root. Without this,
+  // Vite looks for env files next to `root` (client/) and silently drops
+  // VITE_* values from production builds.
+  envDir: path.resolve(import.meta.dirname),
   build: {
     outDir: path.resolve(import.meta.dirname, "dist/public"),
     emptyOutDir: true,

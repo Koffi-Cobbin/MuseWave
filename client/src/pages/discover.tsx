@@ -24,6 +24,7 @@ import { API_ENDPOINTS } from "@/lib/apiConfig";
 import { apiRequestJson } from "@/lib/queryClient";
 import { TrackCard } from "@/components/TrackCard";
 import { useGenres } from "@/hooks/use-genres";
+import { useSearchTracking } from "@/hooks/useSearchTracking";
 import type { Track } from "../../../shared/schema";
 
 // ─── Constants ───────────────────────────────────────────────────────────────
@@ -197,6 +198,7 @@ export default function Discover() {
   const [sortBy, setSortBy] = useState<SortBy>("createdAt");
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState("");
+  useSearchTracking("discover", search);
   const [showFilters, setShowFilters] = useState(false);
 
   const { genres } = useGenres();

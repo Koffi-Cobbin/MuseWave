@@ -1,0 +1,53 @@
+{
+  "generatedAt": "2026-12-15T03:35:12.944Z",
+  "baseUrl": "http://127.0.0.1:5000",
+  "apiUrl": "http://127.0.0.1:8000",
+  "trackId": "3133fcb6-06aa-460e-843d-199b640ec308",
+  "userId": "51ca5a1e-b62f-433b-bfe9-4006da6aa57c",
+  "qualifiedEvents": [
+    "page_view",
+    "login",
+    "search",
+    "track_play",
+    "track_qualified_stream"
+  ],
+  "audioAtClose": [
+    {
+      "currentTime": 36.579082,
+      "paused": false,
+      "src": "https://res.cloudinary.com/dzavrzknt/video/upload/v1777734368/track_249b2173-55fe-4926-afea-9c1f5f2de028_audio.mp3"
+    },
+    {
+      "currentTime": 0,
+      "paused": true,
+      "src": ""
+    }
+  ],
+  "playRequests": [
+    {
+      "method": "POST",
+      "body": "{\"duration\":30,\"completed\":false,\"clientPlayId\":\"0b35f2e0-51c4-467a-ac05-9f9026dc384e\",\"userId\":\"51ca5a1e-b62f-433b-bfe9-4006da6aa57c\"}"
+    }
+  ],
+  "playResponses": [
+    {
+      "status": 201,
+      "body": "{\"id\":\"9b884d63-4080-4228-9c60-5d1543af8554\",\"client_play_id\":\"0b35f2e0-51c4-467a-ac05-9f9026dc384e\",\"user_id\":\"51ca5a1e-b62f-433b-bfe9-4006da6aa57c\",\"track_id\":\"3133fcb6-06aa-460e-843d-199b640ec308\",\"duration\":30.0,\"completed\":false,\"ip_address\":\"127.0.0.1\",\"user_agent\":\"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/160.0.0.0 Safari/537.36\",\"created_at\":\"2026-12-15T03:33:24.351551Z\"}"
+    }
+  ],
+  "backendError": null,
+  "backendPlayCountForTrack": 3,
+  "latestBackendPlay": {
+    "id": "9b884d63-4080-4228-9c60-5d1543af8554",
+    "client_play_id": "0b35f2e0-51c4-467a-ac05-9f9026dc384e",
+    "user_id": "51ca5a1e-b62f-433b-bfe9-4006da6aa57c",
+    "track_id": "3133fcb6-06aa-460e-843d-199b640ec308",
+    "duration": 30,
+    "completed": false,
+    "ip_address": "127.0.0.1",
+    "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/160.0.0.0 Safari/537.36",
+    "created_at": "2026-12-15T03:33:24.351551Z"
+  },
+  "consoleErrors": [],
+  "pageErrors": []
+}

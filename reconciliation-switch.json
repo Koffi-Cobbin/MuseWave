@@ -1,0 +1,256 @@
+{
+  "generatedAt": "2026-12-15T03:45:43.916Z",
+  "beforeSwitch": {
+    "enabled": true,
+    "consent": "granted",
+    "gtagLoaded": true,
+    "traffic": "test",
+    "debug": true,
+    "queued": 0,
+    "dispatched": 5,
+    "events": [
+      {
+        "name": "page_view",
+        "params": {
+          "page_path": "/",
+          "page_title": "MuseWave",
+          "page_location": "http://127.0.0.1:5000/",
+          "traffic_type": "test",
+          "debug_mode": true
+        },
+        "ts": 1797306289103,
+        "traffic": "test",
+        "blocked": true
+      },
+      {
+        "name": "page_view",
+        "params": {
+          "page_path": "/",
+          "page_title": "MuseWave",
+          "page_location": "http://127.0.0.1:5000/",
+          "traffic_type": "test",
+          "debug_mode": true
+        },
+        "ts": 1797306289163,
+        "traffic": "test",
+        "blocked": true
+      },
+      {
+        "name": "page_view",
+        "params": {
+          "page_path": "/",
+          "page_title": "MuseWave",
+          "page_location": "http://127.0.0.1:5000/",
+          "traffic_type": "test",
+          "debug_mode": true
+        },
+        "ts": 1797306291237,
+        "traffic": "test"
+      },
+      {
+        "name": "login",
+        "params": {
+          "method": "password",
+          "traffic_type": "test",
+          "debug_mode": true
+        },
+        "ts": 1797306293878,
+        "traffic": "test"
+      },
+      {
+        "name": "search",
+        "params": {
+          "search_term": "Analytics Test Track",
+          "surface": "home",
+          "traffic_type": "test",
+          "debug_mode": true
+        },
+        "ts": 1797306296108,
+        "traffic": "test"
+      },
+      {
+        "name": "track_play",
+        "params": {
+          "track_id": "3133fcb6-06aa-460e-843d-199b640ec308",
+          "autoplay": false,
+          "offline": false,
+          "queue_position": 0,
+          "traffic_type": "test",
+          "debug_mode": true
+        },
+        "ts": 1797306300549,
+        "traffic": "test"
+      },
+      {
+        "name": "track_qualified_stream",
+        "params": {
+          "track_id": "3133fcb6-06aa-460e-843d-199b640ec308",
+          "played_seconds": 30,
+          "threshold_seconds": 30,
+          "offline": false,
+          "traffic_type": "test",
+          "debug_mode": true
+        },
+        "ts": 1797306333005,
+        "traffic": "test"
+      }
+    ]
+  },
+  "afterSwitch": {
+    "enabled": true,
+    "consent": "granted",
+    "gtagLoaded": true,
+    "traffic": "test",
+    "debug": true,
+    "queued": 0,
+    "dispatched": 7,
+    "events": [
+      {
+        "name": "page_view",
+        "params": {
+          "page_path": "/",
+          "page_title": "MuseWave",
+          "page_location": "http://127.0.0.1:5000/",
+          "traffic_type": "test",
+          "debug_mode": true
+        },
+        "ts": 1797306289103,
+        "traffic": "test",
+        "blocked": true
+      },
+      {
+        "name": "page_view",
+        "params": {
+          "page_path": "/",
+          "page_title": "MuseWave",
+          "page_location": "http://127.0.0.1:5000/",
+          "traffic_type": "test",
+          "debug_mode": true
+        },
+        "ts": 1797306289163,
+        "traffic": "test",
+        "blocked": true
+      },
+      {
+        "name": "page_view",
+        "params": {
+          "page_path": "/",
+          "page_title": "MuseWave",
+          "page_location": "http://127.0.0.1:5000/",
+          "traffic_type": "test",
+          "debug_mode": true
+        },
+        "ts": 1797306291237,
+        "traffic": "test"
+      },
+      {
+        "name": "login",
+        "params": {
+          "method": "password",
+          "traffic_type": "test",
+          "debug_mode": true
+        },
+        "ts": 1797306293878,
+        "traffic": "test"
+      },
+      {
+        "name": "search",
+        "params": {
+          "search_term": "Analytics Test Track",
+          "surface": "home",
+          "traffic_type": "test",
+          "debug_mode": true
+        },
+        "ts": 1797306296108,
+        "traffic": "test"
+      },
+      {
+        "name": "track_play",
+        "params": {
+          "track_id": "3133fcb6-06aa-460e-843d-199b640ec308",
+          "autoplay": false,
+          "offline": false,
+          "queue_position": 0,
+          "traffic_type": "test",
+          "debug_mode": true
+        },
+        "ts": 1797306300549,
+        "traffic": "test"
+      },
+      {
+        "name": "track_qualified_stream",
+        "params": {
+          "track_id": "3133fcb6-06aa-460e-843d-199b640ec308",
+          "played_seconds": 30,
+          "threshold_seconds": 30,
+          "offline": false,
+          "traffic_type": "test",
+          "debug_mode": true
+        },
+        "ts": 1797306333005,
+        "traffic": "test"
+      },
+      {
+        "name": "search",
+        "params": {
+          "search_term": "Street Dreams",
+          "surface": "home",
+          "traffic_type": "test",
+          "debug_mode": true
+        },
+        "ts": 1797306338439,
+        "traffic": "test"
+      },
+      {
+        "name": "listen_time",
+        "params": {
+          "track_id": "3133fcb6-06aa-460e-843d-199b640ec308",
+          "seconds": 38,
+          "reason": "track_change",
+          "offline": false,
+          "traffic_type": "test",
+          "debug_mode": true
+        },
+        "ts": 1797306338726,
+        "traffic": "test"
+      }
+    ]
+  },
+  "audioAfterSwitch": [
+    {
+      "src": "https://example.com/tracks/street-dreams.mp3",
+      "currentTime": 0,
+      "paused": true
+    },
+    {
+      "src": "",
+      "currentTime": 0,
+      "paused": true
+    }
+  ],
+  "playRequests": [
+    "{\"duration\":30,\"completed\":false,\"clientPlayId\":\"52dbe994-d09b-4d47-bada-b6ff71488cb3\",\"userId\":\"51ca5a1e-b62f-433b-bfe9-4006da6aa57c\"}",
+    "{\"duration\":35,\"completed\":false,\"clientPlayId\":\"52dbe994-d09b-4d47-bada-b6ff71488cb3\",\"userId\":\"51ca5a1e-b62f-433b-bfe9-4006da6aa57c\"}"
+  ],
+  "playPostStatuses": [
+    201,
+    200
+  ],
+  "postsBeforeSwitch": 1,
+  "postsAfterSwitch": 2,
+  "clientPlayId": "52dbe994-d09b-4d47-bada-b6ff71488cb3",
+  "backendRowsForSession": 1,
+  "backendSessionRow": {
+    "id": "d7ec4366-99fa-4789-b448-d8a2abf1a7c4",
+    "client_play_id": "52dbe994-d09b-4d47-bada-b6ff71488cb3",
+    "user_id": "51ca5a1e-b62f-433b-bfe9-4006da6aa57c",
+    "track_id": "3133fcb6-06aa-460e-843d-199b640ec308",
+    "duration": 35,
+    "completed": false,
+    "ip_address": "127.0.0.1",
+    "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/160.0.0.0 Safari/537.36",
+    "created_at": "2026-12-15T03:45:33.056659Z"
+  },
+  "consoleErrors": [],
+  "pageErrors": []
+}

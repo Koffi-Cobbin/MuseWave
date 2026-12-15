@@ -1,7 +1,14 @@
 // API Configuration for Django REST Framework Backend
-// Base URL for the Django API
-// Update this to match your Django server URL
-export const API_BASE_URL = 'https://kofficobbin.pythonanywhere.com';
+// Base URL for the Django API.
+// VITE_API_URL lets local/staging builds point at a different backend while
+// production keeps the existing default when the variable is unset.
+const configuredApiUrl = (
+  import.meta as unknown as { env?: Record<string, string | undefined> }
+).env?.VITE_API_URL;
+
+export const API_BASE_URL = (
+  configuredApiUrl?.trim() || 'https://kofficobbin.pythonanywhere.com'
+).replace(/\/+$/, '');
 
 // API Endpoints
 export const API_ENDPOINTS = {

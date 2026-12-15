@@ -27,6 +27,7 @@ import { useToast } from "@/hooks/use-toast";
 import { API_BASE_URL, API_ENDPOINTS, downloadTrack } from "@/lib/apiConfig";
 import { apiRequestJson } from "@/lib/queryClient";
 import { isLocalTrack, isLocalTrackId } from "@/lib/localLibraryStorage";
+import { trackShare } from "@/lib/analytics/events";
 import { useTrackCover } from "@/hooks/useTrackCover";
 import type { Track } from "../../../shared/schema";
 
@@ -196,9 +197,13 @@ export function PlayScreen({
     const title = `${active.title} by ${active.artist}`;
     const text = `Check out "${active.title}" by ${active.artist} on MuseWave!`;
     if (navigator.share) {
-      try { await navigator.share({ title, text, url }); } catch { /* cancelled */ }
+      try {
+        await navigator.share({ title, text, url });
+        trackShare("track", "native", { trackId: active.id });
+      } catch { /* cancelled */ }
     } else {
       await navigator.clipboard.writeText(url).catch(() => {});
+      trackShare("track", "copy", { trackId: active.id });
       toast({ title: "Link copied!" });
     }
   };

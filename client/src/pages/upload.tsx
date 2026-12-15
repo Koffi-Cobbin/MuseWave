@@ -33,6 +33,7 @@ import { useToast } from "@/hooks/use-toast";
 import { useGenres } from "@/hooks/use-genres";
 import { API_ENDPOINTS } from "@/lib/apiConfig";
 import { apiRequestJson, apiRequestFormData } from "@/lib/queryClient";
+import { trackUpload } from "@/lib/analytics/events";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -777,6 +778,7 @@ export default function Upload() {
       const createdTrack = await apiRequestFormData<any>("POST", API_ENDPOINTS.tracks.create, formData);
 
       setCreatedTrackId(createdTrack.id);
+      trackUpload(createdTrack.id, draft.visibility === "private" ? "private" : "public");
       setSubmitted(true);
       setStep(2);
       setUploadProgress("");

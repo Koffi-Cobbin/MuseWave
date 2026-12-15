@@ -33,6 +33,7 @@ import {
 } from "lucide-react";
 import { API_BASE_URL } from "@/lib/apiConfig";
 import { cn } from "@/lib/utils";
+import { trackShare } from "@/lib/analytics/events";
 
 interface SharePlaylistModalProps {
   playlist: Playlist;
@@ -190,6 +191,7 @@ export function SharePlaylistModal({
   const handleCopyLink = () => {
     if (!shareUrl) return;
     navigator.clipboard.writeText(shareUrl);
+    trackShare("playlist", "copy", { playlistId: playlist.id });
     setLinkCopied(true);
     setTimeout(() => setLinkCopied(false), 2000);
   };

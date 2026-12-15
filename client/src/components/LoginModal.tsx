@@ -10,6 +10,7 @@ import { useAuth } from "@/contexts/auth-context";
 import { useToast } from "@/hooks/use-toast";
 import { API_ENDPOINTS } from "@/lib/apiConfig";
 import { apiRequestJson } from "@/lib/queryClient";
+import { trackSignUp } from "@/lib/analytics/events";
 import type { User } from "../../../shared/schema";
 
 type View = "login" | "signup" | "forgot" | "sent";
@@ -107,6 +108,7 @@ export function LoginModal({ open, onClose, onSuccess }: LoginModalProps) {
         display_name: username.trim(),
       });
       await login(data.email!, password);
+      trackSignUp("password");
       toast({ title: "Account created!", description: "Welcome to MuseWave." });
       handleClose();
       onSuccess?.();

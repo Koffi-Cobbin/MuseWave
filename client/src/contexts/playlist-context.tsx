@@ -3,6 +3,7 @@ import { Playlist, PlaylistShare, Track } from "../../../shared/schema";
 import { API_ENDPOINTS } from "@/lib/apiConfig";
 import { apiRequestJson } from "@/lib/queryClient";
 import { useAuth } from "./auth-context";
+import { trackPlaylistAction } from "@/lib/analytics/events";
 
 interface PlaylistContextType {
   playlists: Playlist[];
@@ -128,6 +129,7 @@ export function PlaylistProvider({ children }: { children: ReactNode }) {
         { name, description: description || '', public: isPublic, trackIds: [] }
       );
       setPlaylists(prev => [...prev, newPlaylist]);
+      trackPlaylistAction("create", { playlistId: newPlaylist.id });
       return newPlaylist;
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Failed to create playlist';
@@ -144,6 +146,7 @@ export function PlaylistProvider({ children }: { children: ReactNode }) {
     try {
       await apiRequestJson('DELETE', API_ENDPOINTS.playlists.delete(id));
       setPlaylists(prev => prev.filter(p => p.id !== id));
+      trackPlaylistAction("delete", { playlistId: id });
       if (currentPlaylist?.id === id) setCurrentPlaylist(null);
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Failed to delete playlist';
@@ -178,6 +181,7 @@ export function PlaylistProvider({ children }: { children: ReactNode }) {
     setError(null);
     try {
       await apiRequestJson('POST', API_ENDPOINTS.playlists.addTrack(playlistId), { trackId });
+      trackPlaylistAction("add_track", { playlistId, trackId });
       await fetchPlaylistById(playlistId);
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Failed to add song to playlist';
@@ -193,6 +197,7 @@ export function PlaylistProvider({ children }: { children: ReactNode }) {
     setError(null);
     try {
       await apiRequestJson('POST', API_ENDPOINTS.playlists.removeTrack(playlistId), { trackId });
+      trackPlaylistAction("remove_track", { playlistId, trackId });
       await fetchPlaylistById(playlistId);
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Failed to remove song from playlist';
@@ -225,7 +230,9 @@ export function PlaylistProvider({ children }: { children: ReactNode }) {
     const body = isEmail
       ? { email: usernameOrEmail, permission }
       : { username: usernameOrEmail, permission };
-    return await apiRequestJson<PlaylistShare>('POST', API_ENDPOINTS.playlists.shares(playlistId), body);
+    const share = await apiRequestJson<PlaylistShare>('POST', API_ENDPOINTS.playlists.shares(playlistId), body);
+    trackPlaylistAction("share", { playlistId, method: "user" });
+    return share;
   }, []);
 
   const listShares = useCallback(async (playlistId: string): Promise<PlaylistShare[]> => {
@@ -267,6 +274,7 @@ export function PlaylistProvider({ children }: { children: ReactNode }) {
       ? { ...p, shareToken: result.shareToken, linkPermission: result.linkPermission }
       : p
     ));
+    trackPlaylistAction("share", { playlistId, method: "link" });
     return result;
   }, [currentPlaylist]);
 
