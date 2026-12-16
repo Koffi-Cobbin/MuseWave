@@ -49,7 +49,7 @@ Funnel (same session, consenting users):
 ```
 page_view (home/discover)
   → search OR track_play
-  → track_qualified_stream (≥30s)
+  → track_qualified_stream (verified listening ≥ threshold)
   → sign_up
   → track_upload (artist)
 ```
@@ -67,7 +67,7 @@ page_view (home/discover)
 
 Guardrails:
 - `track_skip` currently fires on every next/previous, so **filter `played_seconds < 30`** for “skip”; call the unfiltered metric “advance”.
-- Qualified streams vs backend plays: since the 2026-12-15 fix the backend records at 30s and upserts by `clientPlayId`, so the two are 1:1 per session (local proof). Keep reconciling before using either as stream truth; GA4/BigQuery receipt is still pending.
+- Qualified streams vs backend plays: since the 2026-12-15 v2 fix the backend records **verified listening** at the threshold and upserts by `clientPlayId`, so the two are 1:1 per instance (local proof). Repeats deliberately mint a new instance and row. Keep reconciling before using either as stream truth; GA4/BigQuery receipt is still pending.
 - Listening time (`listen_time.seconds`) is client-observed and undercounts background playback; show as directional.
 
 ## 5. Content & features

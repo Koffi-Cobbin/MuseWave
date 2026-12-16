@@ -1,40 +1,43 @@
 # Local GA4 ↔ Django reconciliation — 2026-12-13
 
-**Status:** executed locally; **NO-GO for strict GA4 readiness** until BigQuery, sessions-vs-CDN, mobile, and legal review are resolved. The 30s backend-recording gap was **fixed on 2026-12-15** — see the addendum below.
+**Status:** executed locally; **NO-GO for strict GA4 readiness** until BigQuery, sessions-vs-CDN, mobile, and legal review are resolved. The 30s backend-recording gap was **fixed on 2026-12-15**, and the play measurement was upgraded to verified listening time (v2) the same day — see the addendum below.
 
 This report records only what was actually run. Anything not evidenced by a raw source (network request, backend DB row, Admin API response) is labelled **UNVERIFIED**.
 
 ---
 
-## 0. Addendum — 2026-12-15: 30s recording fix (EXECUTED)
+## 0. Addendum — 2026-12-15: verified play measurement (v2, EXECUTED)
 
-**Decision taken:** record at the 30s threshold with an idempotent upsert (option 1 from §4).
+**Decision taken:** record at the qualification threshold with an idempotent upsert, and measure *verified listening time* rather than media position (option 1 from §4, upgraded after the first fix).
+
+**Why v2:** the first fix recorded `Math.floor(currentTime)` at 30s. Seeking to 30s therefore produced a legitimate-looking Play without 30s of listening, and a repeat could not increase the play count because the per-track guard suppressed the second run. v2 credits only media-clock advance that is consistent with wall time and treats every continuous run as its own instance.
 
 **Implementation**
 
-- `Backend/musewave/models.py` + migration `0011_add_client_play_id_to_play.py`: `Play.client_play_id` (nullable UUID, unique).
-- `Backend/musewave/views.py` `create_play`: accepts `clientPlayId`; inserts on first POST and updates `duration`/`completed` on later POSTs with the same id. Duration is monotonic (a stale lower value never overwrites), and `completed` is sticky.
-- `Frontend/client/src/components/PlayerBar.tsx`: each track session gets a `clientPlayId`; the backend Play is written when playback crosses 30s and the same id is re-sent on track change/end. A session that closes the tab at 35s now leaves exactly one row.
+- `Frontend/client/src/playback/playSession.ts` + 11 unit tests (`playSession.test.ts`): `PlaySessionTracker` credits `dp` only when `0 ≤ dp ≤ dt + 1`, ignores paused/seeking ticks, rejects forward seeks, detects loop wraps (`position ≤ 3` after `position ≥ duration − 3`) and mints a new instance on repeat/`ended`. Threshold = 30s, or `duration / 2` for tracks ≤60s.
+- `Frontend/client/src/components/PlayerBar.tsx`: instances are armed by the media `playing` event (so stale ticks from the previous source cannot be credited), ticked by `timeupdate`, finalized on track change/`ended`/`pagehide`/unmount. `track_qualified_stream` and the backend Play are emitted per instance; the same `clientPlayId` is re-sent on finalize.
+- `Backend/musewave/models.py` + migration `0012_add_verified_play_fields.py`: `Play.listened_seconds`, `position_seconds`, `play_instance`, `source`, `completed_at`. `duration` remains as the rounded listened value.
+- `Backend/musewave/views.py` `create_play`: accepts the v2 fields, clamps listened to the track length + 5s, caps updates by wall time since creation (anti-forgery), keeps `completed` sticky, and increments `Track.plays` with `F('plays') + 1` (no read-modify-write race).
 
-**Verification runs (both EXECUTED against the local Django server on the fixed code)**
+**Verification runs (EXECUTED against the local Django server on the v2 code)**
 
-| Scenario | GA `track_qualified_stream` | `POST /play` calls | Backend rows for the session | Final duration | Evidence |
+| Scenario | GA `track_qualified_stream` | `POST /play` calls | Backend rows for the instance | Backend final state | Evidence |
 |---|---|---|---|---|---|
-| Close tab at ~34s, no track change | yes | 1 (201) | **1** | 30s | `Frontend/reconciliation-close-tab.json` |
-| Switch track after 30s | yes | 2 (201 then 200) | **1** | 35s | `Frontend/reconciliation-switch.json` |
+| Close tab at ~34s, no track change | yes | 1 captured (201); pagehide update also landed | **1** | `listened=36.51s`, `position=36.51s`, `instance=1`, `source=manual` | `Frontend/reconciliation-close-tab.json` |
+| Switch track after 30s | yes | 2 (201 then 200) | **1** | `listened=35.48s`, `position=35.49s`, `instance=1`, `source=manual`, `completed=false` | `Frontend/reconciliation-switch.json` |
+| Direct API upsert | n/a | 201 then 200 | **1** | `listened=35.7s`, `position=35.9s`, `completed=true`, `completed_at` set | backend shell + `/api/tracks/{id}/plays` |
 
 Additional checks:
 
-- Direct API upsert test: threshold 30s → switch 45s → end 52s → stale 31s produced one row that ended at `duration=52`, `completed=true`.
-- `python manage.py check`: no issues. `python manage.py makemigrations --check`: no drift.
-- `npm test`: 81 passed (8 files).
-- `npm run build`: exit 0; production bundle contains `kofficobbin.pythonanywhere.com` and contains **no** `127.0.0.1`.
+- `npx vitest run`: **92 passed** (9 files, including the 11 tracker tests). `npx tsc --noEmit`: only the 7 pre-existing errors in `artist.tsx`, `dashboard.tsx`, `verify-email.tsx`; no `PlayerBar` errors.
+- `python manage.py check`: no issues. `python manage.py makemigrations --check`: no drift. Migration `0012` applied.
+- Repeat counting is **unit-verified only** (loop and `ended`→replay mint instance 2 and qualify again). No browser E2E replay was run because it needs a second full threshold wait per repeat; label it accordingly in reports.
 
-**Effect on the ±2% threshold:** the tab-close mismatch is removed at the source. The threshold can now be measured on production once GA4/BigQuery receipt exists; it is not yet claimed as passed.
+**Effect on the ±2% threshold:** GA qualified streams and backend Play rows are now 1:1 per instance in the local runs, including repeats. The threshold can be measured on production once GA4/BigQuery receipt exists; it is not yet claimed as passed.
 
 > Owner-side blockers and their exact steps: [`OWNER_ACTIONS_2026-12-15.md`](./OWNER_ACTIONS_2026-12-15.md).
 >
-> Note: the 2026-12-15 runs added legitimate test `Play` rows. At the time of writing, `Analytics Test Track` has **5** test rows (`plays` counter = 5) and the DB has **128** total `Play` rows: 123 seeded, 2 pre-fix (32s, 33s, `client_play_id = NULL`), and 3 post-fix. The counter and row count match.
+> Note: the 2026-12-15 runs added legitimate test `Play` rows. At the time of writing, `Analytics Test Track` has **8** rows (`plays` counter = 8) and the DB has **131** total `Play` rows. The three v2 runs are `04:27:33` (direct API, `user_id = NULL`), `04:28:57` (close-tab), and `04:29:59` (switch); the 5 older rows carry `listened_seconds = 0` because they predate migration `0012`.
 
 ---
 
@@ -194,7 +197,7 @@ Option 1 was implemented and verified; see §0. The table below is kept for hist
 
 | Option | What changes | Effect on ±2% reconciliation |
 |---|---|---|
-| **1. Record at threshold — IMPLEMENTED** | Call the existing play endpoint when the 30s threshold is reached (idempotent per track session); update duration/completed on end/switch. | Aligns GA qualified streams and backend `Play` rows. Requires dedup and session IDs. |
+| **1. Record at threshold - IMPLEMENTED, upgraded to v2** | Call the play endpoint when the qualification threshold is reached (idempotent per instance); update listened/position/completed on end/switch. v2 credits verified listening and mints a new instance on repeats. | Aligns GA qualified streams and backend `Play` rows, including legitimate repeats. Requires dedup and session IDs. |
 | **2. Accept and document — not chosen** | Keep recording only on track change/end. Compare only sessions that ended/switched; treat GA qualified as “engaged ≥30s” and backend `Play` as “recorded session”. | Strict ±2% cannot pass for tab-close sessions. Must be documented in reporting. |
 
 ---
@@ -274,7 +277,7 @@ Also note:
 | 8 key events | **PASS** | Admin API; `purchase` default remains non-deletable |
 | 11 dimensions + 4 metrics | **PASS** | Admin API |
 | Sign-ups: GA = backend | **CONDITIONAL** | 2/2 client/network + backend `201/200`; GA4 receipt unverified |
-| Qualified streams vs backend `Play` ±2% | **PASS locally (post-fix) / not yet measured in GA4** | Pre-fix A: 1/0 exposed the gap. Post-fix: close-tab 1/1 and switch 1/1 (see §0). GA4/BigQuery receipt still unverified |
+| Qualified streams vs backend `Play` ±2% | **PASS locally (v2) / not yet measured in GA4** | Close-tab 1/1 and switch 1/1, each with verified `listened_seconds` (see §0). Pre-fix A: 1/0 exposed the gap. GA4/BigQuery receipt still unverified |
 | Event loss ≤1% | **UNVERIFIED** | No BigQuery export; Data API returned zero rows |
 | 100% parameter visibility in GA4/BQ | **UNVERIFIED** | Client payloads verified; GA4/BQ receipt not |
 | Sessions vs CDN ±10% | **UNVERIFIED** | No production/CDN access logs |
@@ -307,9 +310,9 @@ npm run dev:client -- --host 127.0.0.1
 
 ```powershell
 cd Frontend
-node script/reconcile-local.mjs           # two UI signups + two 30s streams
-node script/reconcile-close-tab.mjs       # close at ~34s -> exactly one backend Play
-node script/reconcile-switch.mjs          # switch after 30s -> one row, updated duration
+node script/reconcile-local.mjs           # two UI signups + two streams
+node script/reconcile-close-tab.mjs       # close after the threshold -> exactly one backend Play (v2 listened seconds)
+node script/reconcile-switch.mjs          # switch after the threshold -> one row, 201 + 200 update
 node script/reconcile-signup-network.mjs  # direct sign_up collect request
 ```
 
@@ -333,7 +336,7 @@ Remove the binding again after the audit.
 | File | Contents |
 |---|---|
 | `Frontend/reconciliation-local.json` | Account A/B signup and 30s playback evidence |
-| `Frontend/reconciliation-close-tab.json` | Close-tab run: GA qualified stream + one backend Play (post-fix) |
+| `Frontend/reconciliation-close-tab.json` | Close-tab run: GA qualified stream + one backend Play with verified `listened_seconds` (v2) |
 | `Frontend/reconciliation-switch.json` | Track-switch run: 201 create + 200 update, one row, `listen_time` flush |
 | `Frontend/reconciliation-signup-network.json` | Direct `sign_up` / `login` collect requests |
 | `Frontend/ga4-audit-output.json` | Admin API property audit |

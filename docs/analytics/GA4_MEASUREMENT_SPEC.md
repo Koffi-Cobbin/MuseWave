@@ -26,10 +26,10 @@ Status legend: **Implemented** = code shipped + covered by unit/Playwright check
 | `login` | Successful `POST /api/users/login` | `method: "password"` | Implemented | Backend login audit/log if available; otherwise session start correlation |
 | `logout` | `logout()` finally block (clears tokens even if API fails) | `traffic_type` | Implemented | None server-side today; use as funnel exit signal |
 | `search` | Home / Discover search input, ≥2 chars, 900 ms debounce, one per distinct term | `search_term` (email/phone redacted, 100 chars), `surface: home\|discover` | Implemented | None server-side (search is client-side filtering); compare to query logs only if backend search is added later |
-| `track_play` | First `playing` event per track session (actual audio start, not restored state) | `track_id`, `autoplay` (true only when started by auto-advance/gapless/repeat-one), `offline`, `queue_position` | Implemented | Not 1:1 with backend `Play` — `track_play` fires at 0s, the Play row at 30s. Reconcile `track_qualified_stream` instead. |
-| `track_skip` | Next/Previous button while a track is active | `track_id`, `direction: next\|previous`, `played_seconds`, `offline` | Implemented | None server-side; define “skip” in reports as `played_seconds < 30` |
-| `track_qualified_stream` | Once per track session when `currentTime ≥ 30s` | `track_id`, `played_seconds`, `threshold_seconds: 30`, `offline` | Implemented | 1:1 with backend `Play` rows — the Play is written at the 30s threshold and upserted via `clientPlayId` on switch/end (since 2026-12-15) |
-| `track_complete` | `ended` event | `track_id`, `played_seconds`, `offline` | Implemented | Backend `Play.completed = true` |
+| `track_play` | First `playing` event per **playback instance** (actual audio start, not restored state) | `track_id`, `autoplay` (true only when started by auto-advance/gapless/repeat-one), `offline`, `queue_position` | Implemented | Not 1:1 with backend `Play` — `track_play` fires at 0s, the Play row at the qualification threshold. Reconcile `track_qualified_stream` instead. |
+| `track_skip` | Next/Previous button while a track is active | `track_id`, `direction: next\|previous`, `played_seconds`, `offline` | Implemented | None server-side; define “skip” in reports as `played_seconds < threshold_seconds` |
+| `track_qualified_stream` | Once per **playback instance** when **verified listening** ≥ threshold (30s, or half the duration for tracks ≤60s) | `track_id`, `played_seconds` (verified listening), `threshold_seconds`, `offline` | Implemented | 1:1 with backend `Play` rows — the Play is written at qualification and upserted via `clientPlayId` on switch/end/pagehide (since 2026-12-15) |
+| `track_complete` | `ended` event | `track_id`, `played_seconds`, `offline` | Implemented | Backend `Play.completed = true` / `completed_at` |
 | `listen_time` | Pause, track change, tab hidden, `pagehide`, `ended` | `track_id`, `seconds`, `reason: pause\|track_change\|background\|pagehide\|ended`, `offline` | Implemented | Sum per track vs backend `duration`; expected to undercount in background |
 | `track_like` / `track_unlike` | After successful like/unlike API call | `track_id` | Implemented | Backend likes table (if accessible) |
 | `playlist_create` | After create API success | `playlist_id` | Implemented | Backend playlists |
@@ -46,12 +46,37 @@ Status legend: **Implemented** = code shipped + covered by unit/Playwright check
 | `email_verified` | Verify-email success page | — | **Spec-only** | Backend `is_verified` |
 | `pwa_install` | `beforeinstallprompt` accepted / `appinstalled` | `method: browser_prompt\|ios_manual` | **Spec-only** | None |
 
-### Known count gap: `track_qualified_stream` vs backend `Play`
+### Verified play measurement (v2, 2026-12-15)
 
-- GA fires at **30 s while playing**.
-- Backend writes a play only when the track **changes** or **ends**, and only if `played_seconds ≥ 30` (`MIN_PLAY_SECONDS` in `PlayerBar.tsx`).
-- Closing the tab at 35 s → GA has a qualified stream, backend has nothing.
-- Therefore GA qualified streams should be **≥** backend plays. The agreed ±2% tolerance will fail unless the backend also records at 30 s (or on `pagehide`). Decide: change backend, or compare only sessions that ended/changed tracks.
+A play is an **instance of playback whose verified listening time crossed the
+threshold**, not a media position and not wall time since the track started.
+`client/src/playback/playSession.ts` compares the media-clock delta (`dp`) with
+the wall-clock delta (`dt`) between `timeupdate` ticks:
+
+- normal playback: `dp ≈ dt` → credit `dp`
+- buffering/stall: `dp < dt` → credit `dp` (less than wall time, correct)
+- forward seek: `dp ≫ dt` → credit nothing
+- pause: `dp ≈ 0` → credit nothing
+- backward/loop seek: `dp < 0` → credit nothing (a loop mints a new instance)
+
+Rules that keep GA4 and backend `Play` 1:1:
+
+1. One instance per continuous run of a track, armed by the media `playing`
+   event (stale ticks from the previous source cannot be credited).
+2. Threshold = 30s, or `duration / 2` for tracks ≤60s (so a 10s track can
+   qualify on the first loop instead of never).
+3. On qualification: one `track_qualified_stream` event and one backend `Play`
+   create (`201`), carrying the same `clientPlayId`.
+4. On track change / `ended` / `pagehide`: the same `clientPlayId` is upserted
+   (`200`) with final `listened_seconds`, `position_seconds`, `completed`.
+5. `repeat-one` and manual replay mint a new instance + new `clientPlayId`, so
+   genuine repeat listening produces an additional qualified stream and Play
+   row. Scrubbing back mid-track does **not** (no wrap, no negative credit).
+
+Backend `Play` now stores `listened_seconds`, `position_seconds`,
+`play_instance`, `source` (`manual|autoplay|repeat`), `completed_at`, and keeps
+`duration` as the rounded listened value for older reports. `Track.plays` is
+incremented atomically with `F('plays') + 1`.
 
 ## 3. Parameters → GA4 custom definitions
 
@@ -177,7 +202,7 @@ If billing cannot be enabled, BigQuery raw-event retention is limited to **60 da
 | Event loss (Playwright-generated test events vs BigQuery rows) | **≤ 1%** | **UNVERIFIED** — BigQuery export not configured; GA4 Data API returned no rows for the local test window |
 | Custom parameter visibility | **100%** of spec params in DebugView + BigQuery | Client payloads verified; 11 custom dimensions + 4 custom metrics registered; DebugView/BigQuery not run |
 | Test-account sign-ups | GA `sign_up` = backend creations **exactly** (same window) | **CONDITIONAL** — 2/2 UI signups produced `sign_up` client/network dispatches and `201`/`200` backend calls; GA4 receipt unverified |
-| Test-account streams | GA `track_qualified_stream` vs backend `Play` rows **±2%** | **PASS locally (post-fix)** — close-tab cohort 1 qualified / 1 Play, switch cohort 1 qualified / 1 Play (201 create + 200 update). Pre-fix close-at-threshold was 1/0. GA4/BigQuery receipt still unverified. |
+| Test-account streams | GA `track_qualified_stream` vs backend `Play` rows **±2%** | **PASS locally (v2)** — close-tab instance: 1 qualified / 1 Play (201, final `listened_seconds=36.51`); switch instance: 1 qualified / 1 Play (201 create + 200 update, final `listened_seconds=35.48`, `position_seconds=35.49`). Repeats are unit-verified to mint a new instance/Play. GA4/BigQuery receipt still unverified. |
 | Visits | GA sessions vs server/CDN requests **±10%**, every gap explained (consent refusals, bots, blockers, caching, prefetch) | **UNVERIFIED** — local middleware logs only `/api`; production/CDN logs not supplied |
 | Location | ≥4 of 5 known VPN exits resolve to the expected country/city metro | Not run |
 | Retention | 14 months set and confirmed | **VERIFIED** via Admin API (`FOURTEEN_MONTHS`) |

@@ -32,6 +32,7 @@ import { PlayScreen } from "@/components/PlayScreen";
 import { QueueSheet } from "@/components/QueueSheet";
 import { usePlayback } from "@/playback/usePlayback";
 import { restoreMuteIntent } from "@/playback/muteIntent";
+import { PlaySessionTracker, type PlaySnapshot } from "@/playback/playSession";
 import { useMediaSession } from "@/hooks/useMediaSession";
 import {
   trackPlay,
@@ -45,19 +46,6 @@ import {
   trackSaveOffline,
 } from "@/lib/analytics/events";
 import type { Track } from "../../../shared/schema";
-
-// Stable per-session id used to upsert one backend Play row per qualified
-// stream. Returns null when the runtime has no crypto.randomUUID, in which
-// case the backend keeps its legacy "insert on every call" behaviour.
-function createClientPlayId(): string | null {
-  try {
-    return typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
-      ? crypto.randomUUID()
-      : null;
-  } catch {
-    return null;
-  }
-}
 
 // ── Sub-components ────────────────────────────────────────────────────────────
 
@@ -361,16 +349,15 @@ function PlayerBar() {
   // from "user switched while playing" (Bug 2 fix).
   const gaplessActiveRef = useRef<string | null>(null);
 
-  const playSessionRef = useRef<{ trackId: string; clientPlayId: string | null } | null>(null);
   const prevVolumeRef = useRef(1);
-  const MIN_PLAY_SECONDS = 30;
 
-  // ── Analytics refs (one play/qualified event per track session) ──────────
+  // ── Analytics refs (one play event per playback instance) ────────────────
   const analyticsPlayTrackedRef = useRef<string | null>(null);
-  const analyticsQualifiedRef = useRef<string | null>(null);
   const analyticsAutoplayRef = useRef(false);
   const listenStartRef = useRef<number | null>(null);
   const listenTrackRef = useRef<string | null>(null);
+  const isOnlineRef = useRef(isOnline);
+  useEffect(() => { isOnlineRef.current = isOnline; }, [isOnline]);
 
   const flushListening = useCallback(
     (reason: "pause" | "track_change" | "background" | "pagehide" | "ended") => {
@@ -389,10 +376,9 @@ function PlayerBar() {
     [isOnline],
   );
 
-  // Flush the previous track's listening time and reset per-track flags.
+  // Flush the previous track's listening time and reset the per-instance flag.
   useEffect(() => {
     analyticsPlayTrackedRef.current = null;
-    analyticsQualifiedRef.current = null;
     flushListening("track_change");
     // Only react to an actual track change.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -406,11 +392,20 @@ function PlayerBar() {
 
     const handlePlaying = () => {
       const track = activeRef.current;
-      if (!track) return;
+      const audioEl = audioRef.current;
+      if (!track || !audioEl) return;
+      // Arm the play-session instance so stale ticks from the previous source
+      // cannot be credited to this track.
+      trackerRef.current?.arm(
+        audioEl.currentTime,
+        Number.isFinite(audioEl.duration) ? audioEl.duration : undefined,
+      );
       listenTrackRef.current = track.id;
       if (listenStartRef.current == null) listenStartRef.current = Date.now();
-      if (analyticsPlayTrackedRef.current === track.id) return;
-      analyticsPlayTrackedRef.current = track.id;
+      const instanceId = trackerRef.current?.instanceId;
+      if (!instanceId) return;
+      if (analyticsPlayTrackedRef.current === instanceId) return;
+      analyticsPlayTrackedRef.current = instanceId;
       trackPlay({
         trackId: track.id,
         autoplay: analyticsAutoplayRef.current,
@@ -419,14 +414,27 @@ function PlayerBar() {
       });
       analyticsAutoplayRef.current = false;
     };
+    const handleTime = () => {
+      const audioEl = audioRef.current;
+      if (!audioEl) return;
+      trackerRef.current?.tick(audioEl.currentTime, {
+        playing: !audioEl.paused,
+        seeking: audioEl.seeking,
+        duration: Number.isFinite(audioEl.duration) ? audioEl.duration : undefined,
+      });
+    };
     const handlePause = () => flushListening("pause");
     const handleEnded = () => flushListening("ended");
     const handleVisibility = () => {
       if (document.visibilityState === "hidden") flushListening("background");
     };
-    const handlePageHide = () => flushListening("pagehide");
+    const handlePageHide = () => {
+      flushListening("pagehide");
+      trackerRef.current?.finalize("pagehide");
+    };
 
     audio.addEventListener("playing", handlePlaying);
+    audio.addEventListener("timeupdate", handleTime);
     audio.addEventListener("pause", handlePause);
     audio.addEventListener("ended", handleEnded);
     document.addEventListener("visibilitychange", handleVisibility);
@@ -434,6 +442,7 @@ function PlayerBar() {
 
     return () => {
       audio.removeEventListener("playing", handlePlaying);
+      audio.removeEventListener("timeupdate", handleTime);
       audio.removeEventListener("pause", handlePause);
       audio.removeEventListener("ended", handleEnded);
       document.removeEventListener("visibilitychange", handleVisibility);
@@ -443,61 +452,88 @@ function PlayerBar() {
 
   // ── Play recording (defined before ended handler which references it) ──
 
-  const recordPlay = useCallback(async (
-    trackId: string,
-    durationSec: number,
-    completed: boolean,
-    clientPlayId?: string | null,
-  ) => {
+  // One backend Play row per verified playback instance. Same clientPlayId is
+  // re-sent when the instance finalizes (switch/end/pagehide) so the row is
+  // updated rather than duplicated.
+  const persistPlay = useCallback(async (snapshot: PlaySnapshot, phase: "qualified" | "finalized") => {
     // Local imports have no server-side track/play record.
-    if (isLocalTrackId(trackId)) return;
+    if (isLocalTrackId(snapshot.trackId)) return;
 
     try {
       const accessToken = localStorage.getItem("accessToken") ?? "";
       const headers: Record<string, string> = { "Content-Type": "application/json" };
       if (accessToken) headers["Authorization"] = `Bearer ${accessToken}`;
       const body: Record<string, unknown> = {
-        duration: Math.round(durationSec),
-        completed,
+        duration: Math.round(snapshot.listened),
+        listenedSeconds: Math.round(snapshot.listened * 100) / 100,
+        positionSeconds: Math.round(snapshot.position * 100) / 100,
+        playInstance: snapshot.instance,
+        source: snapshot.source,
+        completed: snapshot.completed,
+        clientPlayId: snapshot.clientPlayId,
       };
-      if (clientPlayId) body.clientPlayId = clientPlayId;
       if (user?.id) body.userId = user.id;
-      await fetch(`${API_BASE_URL}${API_ENDPOINTS.plays.create(trackId)}`, {
+      await fetch(`${API_BASE_URL}${API_ENDPOINTS.plays.create(snapshot.trackId)}`, {
         method: "POST",
         headers,
         body: JSON.stringify(body),
+        keepalive: phase === "finalized",
       });
     } catch {
       // silent
     }
   }, [user?.id]);
 
-  // Qualified stream: mirrors the backend's 30-second play threshold.
-  //
-  // This is also where the backend Play row is written. Recording at the
-  // threshold (rather than only on track change/end) means a session that
-  // ends with a tab close still produces exactly one Play, matching GA4's
-  // track_qualified_stream. The same clientPlayId is re-sent on switch/end
-  // so the backend updates that row instead of inserting another.
-  useEffect(() => {
-    const track = activeRef.current;
-    if (!track || !isPlaying || currentTime < MIN_PLAY_SECONDS) return;
-    if (analyticsQualifiedRef.current === track.id) return;
-    analyticsQualifiedRef.current = track.id;
-    trackQualifiedStream({
-      trackId: track.id,
-      playedSeconds: Math.floor(currentTime),
-      thresholdSeconds: MIN_PLAY_SECONDS,
-      offline: isOnline === false,
+  const persistPlayRef = useRef(persistPlay);
+  useEffect(() => { persistPlayRef.current = persistPlay; }, [persistPlay]);
+
+  // Credible play accounting: media-clock deltas, per-instance threshold, and
+  // a new instance on every loop/repeat so repeats count as new plays.
+  const trackerRef = useRef<PlaySessionTracker | null>(null);
+  if (!trackerRef.current) {
+    trackerRef.current = new PlaySessionTracker({
+      onQualified: (snapshot) => {
+        // One GA4 qualified-stream event per instance. No new GA4 parameters:
+        // repeats show up as additional events for the same track_id.
+        trackQualifiedStream({
+          trackId: snapshot.trackId,
+          playedSeconds: Math.round(snapshot.listened),
+          thresholdSeconds: snapshot.thresholdSeconds,
+          offline: isOnlineRef.current === false,
+        });
+        void persistPlayRef.current(snapshot, "qualified");
+      },
+      onFinalized: (snapshot) => {
+        if (snapshot.qualified) void persistPlayRef.current(snapshot, "finalized");
+      },
     });
-    const session = playSessionRef.current;
-    recordPlay(
-      track.id,
-      MIN_PLAY_SECONDS,
-      false,
-      session?.trackId === track.id ? session.clientPlayId : null,
+  }
+
+  // Persist a qualified instance if the player unmounts (e.g. route change).
+  useEffect(() => () => {
+    trackerRef.current?.finalize("unmount");
+  }, []);
+
+  // Start a new playback instance whenever the active track changes. Listening
+  // is armed by the media `playing` event, so restored/queued tracks that never
+  // play are not counted.
+  useEffect(() => {
+    const tracker = trackerRef.current;
+    if (!tracker) return;
+    if (!active?.id) {
+      tracker.finalize("no_track");
+      return;
+    }
+    const audio = audioRef.current;
+    const knownDuration = audio && Number.isFinite(audio.duration) ? audio.duration : duration;
+    tracker.beginTrack(
+      active.id,
+      knownDuration || 0,
+      analyticsAutoplayRef.current ? "autoplay" : "manual",
     );
-  }, [currentTime, isPlaying, isOnline, recordPlay]);
+    // Duration is read at track start; the `playing` event corrects it.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [active?.id]);
 
   // ── safePlay: muted play for non-gesture contexts (Bug C & D fix) ────────
   //
@@ -534,18 +570,14 @@ function PlayerBar() {
 
   useEffect(() => {
     onEndedRef.current = () => {
-      // Record completed play for the track that just ended
+      // Finalize the verified play instance (marks it completed and updates
+      // the backend row) before starting the next run/track.
+      trackerRef.current?.endTrack();
+
       const curActive = activeRef.current;
       if (curActive) {
         const playedSec = Math.floor(currentTimeRef.current);
         if (playedSec > 0) {
-          const session = playSessionRef.current;
-          recordPlay(
-            curActive.id,
-            playedSec,
-            true,
-            session?.trackId === curActive.id ? session.clientPlayId : null,
-          );
           trackComplete({
             trackId: curActive.id,
             playedSeconds: playedSec,
@@ -605,7 +637,7 @@ function PlayerBar() {
         // If gapless play already started, the watcher skips nonGesturePlay.
       }
     };
-  }, [onEndedRef, activeRef, currentTimeRef, audioRef, repeatModeRef, playNextRef, recordPlay, flushListening, isOnline]);
+  }, [onEndedRef, activeRef, currentTimeRef, audioRef, repeatModeRef, playNextRef, flushListening, isOnline]);
 
   // ── Track the previous active ID so we don't re-play on isPlaying toggle ─
 
@@ -822,24 +854,6 @@ function PlayerBar() {
   }, [volume]);
 
   useEffect(() => { if (active?.id) setBarMinimized(false); }, [active?.id]);
-
-  useEffect(() => {
-    const prevSession = playSessionRef.current;
-    if (prevSession && prevSession.trackId !== active?.id) {
-      const playedSec = Math.floor(currentTimeRef.current);
-      if (playedSec >= MIN_PLAY_SECONDS) {
-        recordPlay(prevSession.trackId, playedSec, false, prevSession.clientPlayId);
-      }
-    }
-    // Only mint a new session id when the track actually changes. This effect
-    // can re-run because `recordPlay` changes with the signed-in user; reusing
-    // the existing id keeps the 30s row and its switch/end update as one row.
-    if (!active?.id) {
-      playSessionRef.current = null;
-    } else if (prevSession?.trackId !== active.id) {
-      playSessionRef.current = { trackId: active.id, clientPlayId: createClientPlayId() };
-    }
-  }, [active?.id, recordPlay]);
 
   const offlineSkipCountRef = useRef(0);
 

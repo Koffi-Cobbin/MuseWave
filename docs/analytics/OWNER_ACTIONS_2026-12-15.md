@@ -5,8 +5,8 @@ account, a billing decision, production access, or a legal decision that the
 repo does not contain. Each row says exactly what to do and what to send back.
 
 **Current verdict:** NO-GO for strict GA4 readiness. Client instrumentation,
-property settings, and the 30s stream-recording fix are verified locally; GA4
-receipt, visits-vs-CDN, mobile, BigQuery, and legal are not.
+property settings, and the verified-listening stream fix (v2) are verified
+locally; GA4 receipt, visits-vs-CDN, mobile, BigQuery, and legal are not.
 
 ---
 
@@ -68,8 +68,9 @@ Then the ±2% / ≤1% loss / 100% parameter queries can run.
 
 After BigQuery has at least one full day of data, run the queries in
 `GA4_MEASUREMENT_SPEC.md` §5 and `VERIFICATION_REPORT.md` §6.2 for ≥50
-qualified streams. The 30s gap is fixed, so GA `track_qualified_stream` and
-backend `Play` rows should now be 1:1 per session.
+qualified streams. The verified-listening fix (v2) makes GA
+`track_qualified_stream` and backend `Play` rows 1:1 per instance, including
+repeats; use `listened_seconds` (not `duration`) on the backend side.
 
 **Return:** the two query results plus the backend count for the same UTC
 window.
@@ -135,13 +136,19 @@ Open items in `PRIVACY.md`:
 
 ---
 
-## 9. Confirm the 30s product semantics — DONE, but confirm intent
+## 9. Confirm the play definition — DONE (v2), but confirm intent
 
-Implemented on 2026-12-15: a `Play` row is written at the 30s threshold and
-updated (never duplicated) on switch/end via `clientPlayId`. This means backend
-`Play` now means "qualified stream", not "completed session"; completion is a
-separate `completed` flag. If a different definition is wanted, say so before
-dashboards are built on it.
+Implemented on 2026-12-15: a `Play` row is written when **verified listening**
+crosses the qualification threshold (30s, or half the duration for tracks
+≤60s). Verification compares the media clock with wall time, so seeking to 30s
+does not count, while genuine repeat listening mints a new instance and a new
+`Play` row. Switch/end/pagehide update the row (never duplicate it) via
+`clientPlayId`.
+
+This means backend `Play` now means "qualified stream instance", not "completed
+session"; completion is the separate `completed`/`completed_at` flag. If a
+different definition is wanted (for example, one play per track per day), say so
+before dashboards are built on it.
 
 ---
 

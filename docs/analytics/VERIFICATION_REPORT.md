@@ -6,7 +6,7 @@ Everything below is labelled **EXECUTED** or **UNVERIFIED**. If it was not run, 
 
 > **2026-12-13 follow-up (local execution):** Property settings are now verified via the GA4 Admin API (Google Signals off, 14-month retention, enhanced measurement off, 11 custom dimensions + 4 metrics, 8 required key events). Two UI-created accounts were reconciled against the local Django DB. Sign-up dispatch matched backend creation for both; stream reconciliation exposed the 30s backend-recording gap. BigQuery, CDN-log sessions, mobile, and legal items remain unverified. See [`LOCAL_RECONCILIATION_2026-12-13.md`](./LOCAL_RECONCILIATION_2026-12-13.md).
 >
-> **2026-12-15 follow-up (30s gap fixed):** `Play.client_play_id` + migration `0011` and an upsert in `create_play`; `PlayerBar` writes the Play at 30s and re-sends the id on switch/end. Verified locally: close-tab at ~34s → 1 qualified stream / 1 backend row; switch → 2 POSTs (201 then 200) / 1 row at 35s. `npm test` 81 passed, `manage.py check` clean, production build contains the real API URL and no `127.0.0.1`. GA4/BigQuery receipt is still unverified.
+> **2026-12-15 follow-up (verified play measurement v2):** `Play.client_play_id` + migration `0011`, then `Play.listened_seconds/position_seconds/play_instance/source/completed_at` + migration `0012`; `create_play` upserts by `clientPlayId`, validates listened time, and increments `plays` atomically. `PlayerBar` now arms an instance on `playing`, credits media-clock deltas that agree with wall time, ignores seeks/pauses, and mints a new instance on loop/repeat. Verified locally: close-tab → 1 qualified stream / 1 Play (`listened=36.51`); switch → 2 POSTs (201 then 200) / 1 row (`listened=35.48`); direct API upsert → 1 row (`completed=true`). `npm test` **92 passed** (9 files), `npx tsc --noEmit` only the 7 pre-existing errors, `manage.py check` clean, migrations `0012` applied. Repeats are unit-verified. GA4/BigQuery receipt is still unverified.
 
 ## 1. Baseline audit (EXECUTED)
 
@@ -147,7 +147,7 @@ User.objects.filter(date_joined__gte=datetime(2026,12,12,tzinfo=timezone.utc)).c
 
 ### 6.2 Streams / qualified plays
 
-1. With a test account, play ≥50 tracks past 30s. Since the 2026-12-15 fix the backend records at the threshold, so leaving or closing the tab is fine; switching/ending simply updates the row.
+1. With a test account, play ≥50 tracks past the qualification threshold (30s, or half the duration for tracks ≤60s). Since the 2026-12-15 v2 fix the backend records verified listening at the threshold, so leaving or closing the tab is fine; switching/ending simply updates the row. Repeats create additional rows by design.
 2. GA side:
 ```sql
 SELECT
@@ -164,9 +164,9 @@ ORDER BY qualified_streams DESC;
 ```python
 from datetime import datetime, timezone
 from <app>.models import Play
-Play.objects.filter(created_at__gte=datetime(2026,12,12,tzinfo=timezone.utc), duration__gte=30).count()
+Play.objects.filter(created_at__gte=datetime(2026,12,12,tzinfo=timezone.utc), listened_seconds__gte=30).count()
 ```
-**Pass:** ±2% (≥50 plays needed for the percentage to be meaningful). The 30s gap that previously caused close-at-threshold undercounting is fixed; the local close-tab and switch runs both produced exactly one row. Production still requires BigQuery rows before this can be claimed.
+**Pass:** ±2% (≥50 plays needed for the percentage to be meaningful). The old close-at-threshold gap is fixed, and v2 records verified listening (not media position) per instance; the local close-tab and switch runs both produced exactly one row. Production still requires BigQuery rows before this can be claimed.
 
 ### 6.3 Visits vs server/CDN logs
 

@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-15T03:35:12.944Z",
+  "generatedAt": "2026-12-15T04:29:05.223Z",
   "baseUrl": "http://127.0.0.1:5000",
   "apiUrl": "http://127.0.0.1:8000",
   "trackId": "3133fcb6-06aa-460e-843d-199b640ec308",
@@ -13,7 +13,7 @@
   ],
   "audioAtClose": [
     {
-      "currentTime": 36.579082,
+      "currentTime": 36.552971,
       "paused": false,
       "src": "https://res.cloudinary.com/dzavrzknt/video/upload/v1777734368/track_249b2173-55fe-4926-afea-9c1f5f2de028_audio.mp3"
     },
@@ -26,27 +26,34 @@
   "playRequests": [
     {
       "method": "POST",
-      "body": "{\"duration\":30,\"completed\":false,\"clientPlayId\":\"0b35f2e0-51c4-467a-ac05-9f9026dc384e\",\"userId\":\"51ca5a1e-b62f-433b-bfe9-4006da6aa57c\"}"
+      "body": "{\"duration\":30,\"listenedSeconds\":30.13,\"positionSeconds\":30.13,\"playInstance\":1,\"source\":\"manual\",\"completed\":false,\"clientPlayId\":\"b14187c3-b5e5-4c2f-8a77-3e73599faf63\",\"userId\":\"51ca5a1e-b62f-433b-bfe9-4006da6aa57c\"}"
     }
   ],
   "playResponses": [
     {
       "status": 201,
-      "body": "{\"id\":\"9b884d63-4080-4228-9c60-5d1543af8554\",\"client_play_id\":\"0b35f2e0-51c4-467a-ac05-9f9026dc384e\",\"user_id\":\"51ca5a1e-b62f-433b-bfe9-4006da6aa57c\",\"track_id\":\"3133fcb6-06aa-460e-843d-199b640ec308\",\"duration\":30.0,\"completed\":false,\"ip_address\":\"127.0.0.1\",\"user_agent\":\"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/160.0.0.0 Safari/537.36\",\"created_at\":\"2026-12-15T03:33:24.351551Z\"}"
+      "body": "{\"id\":\"52525966-a846-4b1e-8835-95a41b6140bd\",\"client_play_id\":\"b14187c3-b5e5-4c2f-8a77-3e73599faf63\",\"user_id\":\"51ca5a1e-b62f-433b-bfe9-4006da6aa57c\",\"track_id\":\"3133fcb6-06aa-460e-843d-199b640ec308\",\"duration\":30.0,\"listened_seconds\":30.13,\"position_seconds\":30.13,\"play_instance\":1,\"source\":\"manual\",\"completed\":false,\"completed_at\":null,\"ip_address\":\"127.0.0.1\",\"user_agent\":\"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/160.0.0.0 Safari/537.36\",\"created_at\":\"2026-12-15T04:28:57.499349Z\"}"
     }
   ],
   "backendError": null,
-  "backendPlayCountForTrack": 3,
+  "clientPlayId": "b14187c3-b5e5-4c2f-8a77-3e73599faf63",
+  "backendPlayCountForTrack": 6,
+  "backendRowsForSession": 1,
   "latestBackendPlay": {
-    "id": "9b884d63-4080-4228-9c60-5d1543af8554",
-    "client_play_id": "0b35f2e0-51c4-467a-ac05-9f9026dc384e",
+    "id": "52525966-a846-4b1e-8835-95a41b6140bd",
+    "client_play_id": "b14187c3-b5e5-4c2f-8a77-3e73599faf63",
     "user_id": "51ca5a1e-b62f-433b-bfe9-4006da6aa57c",
     "track_id": "3133fcb6-06aa-460e-843d-199b640ec308",
-    "duration": 30,
+    "duration": 37,
+    "listened_seconds": 36.51,
+    "position_seconds": 36.51,
+    "play_instance": 1,
+    "source": "manual",
     "completed": false,
+    "completed_at": null,
     "ip_address": "127.0.0.1",
     "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/160.0.0.0 Safari/537.36",
-    "created_at": "2026-12-15T03:33:24.351551Z"
+    "created_at": "2026-12-15T04:28:57.499349Z"
   },
   "consoleErrors": [],
   "pageErrors": []

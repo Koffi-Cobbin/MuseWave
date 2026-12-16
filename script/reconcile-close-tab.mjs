@@ -1,11 +1,10 @@
 /**
- * Proves the 30s-recording fix.
+ * Proves the qualified-stream recording fix.
  *
- * Before the fix, a session that closed the tab at ~35s (no track change, no
- * `ended` event) produced a GA4 `track_qualified_stream` but zero backend Play
- * rows. The player now writes the Play when playback crosses the 30s
- * qualification threshold and re-sends the same `clientPlayId` on switch/end,
- * so closing the tab leaves exactly one row.
+ * A backend Play row is written when *verified listening* crosses the
+ * qualification threshold (30s, or half the track for tracks ≤60s), and the
+ * same `clientPlayId` is re-sent on switch/end/pagehide so the row is updated
+ * instead of duplicated. Closing the tab therefore leaves exactly one row.
  *
  * This run logs in as an existing account, plays the public test track past
  * 30s, closes the context without switching tracks, then reads the backend
@@ -136,9 +135,20 @@ try {
 
 const rows = Array.isArray(backendPlays) ? backendPlays : [];
 const sessionRows = rows.filter((row) => row.track_id === TRACK_ID);
-const latest = sessionRows
-  .slice()
-  .sort((a, b) => new Date(b.created_at) - new Date(a.created_at))[0] ?? null;
+const sessionClientIds = playRequests
+  .map((request) => {
+    try {
+      return JSON.parse(request.body ?? "{}").clientPlayId ?? null;
+    } catch {
+      return null;
+    }
+  })
+  .filter(Boolean);
+const clientPlayId = sessionClientIds[0] ?? null;
+const rowsForSession = sessionRows.filter(
+  (row) => clientPlayId && row.client_play_id === clientPlayId,
+);
+const latest = rowsForSession[0] ?? null;
 
 const output = {
   generatedAt: new Date().toISOString(),
@@ -153,7 +163,9 @@ const output = {
   playRequests,
   playResponses,
   backendError,
+  clientPlayId,
   backendPlayCountForTrack: sessionRows.length,
+  backendRowsForSession: rowsForSession.length,
   latestBackendPlay: latest,
   consoleErrors,
   pageErrors,
@@ -167,8 +179,11 @@ console.log(
       qualified: output.qualifiedEvents.includes("track_qualified_stream"),
       playPosts: playRequests.length,
       playPostStatuses: playResponses.map((response) => response.status),
-      backendPlayCountForTrack: sessionRows.length,
+      backendRowsForSession: rowsForSession.length,
       latestDuration: latest?.duration ?? null,
+      latestListenedSeconds: latest?.listened_seconds ?? null,
+      latestPlayInstance: latest?.play_instance ?? null,
+      latestSource: latest?.source ?? null,
       latestCompleted: latest?.completed ?? null,
       latestClientPlayId: latest?.client_play_id ?? null,
       backendError,

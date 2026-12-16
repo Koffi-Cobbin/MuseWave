@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-15T03:45:43.916Z",
+  "generatedAt": "2026-12-15T04:30:09.691Z",
   "beforeSwitch": {
     "enabled": true,
     "consent": "granted",
@@ -18,7 +18,7 @@
           "traffic_type": "test",
           "debug_mode": true
         },
-        "ts": 1797306289103,
+        "ts": 1797308959742,
         "traffic": "test",
         "blocked": true
       },
@@ -31,7 +31,7 @@
           "traffic_type": "test",
           "debug_mode": true
         },
-        "ts": 1797306289163,
+        "ts": 1797308959765,
         "traffic": "test",
         "blocked": true
       },
@@ -44,7 +44,7 @@
           "traffic_type": "test",
           "debug_mode": true
         },
-        "ts": 1797306291237,
+        "ts": 1797308961160,
         "traffic": "test"
       },
       {
@@ -54,7 +54,7 @@
           "traffic_type": "test",
           "debug_mode": true
         },
-        "ts": 1797306293878,
+        "ts": 1797308963316,
         "traffic": "test"
       },
       {
@@ -65,7 +65,7 @@
           "traffic_type": "test",
           "debug_mode": true
         },
-        "ts": 1797306296108,
+        "ts": 1797308965452,
         "traffic": "test"
       },
       {
@@ -78,7 +78,7 @@
           "traffic_type": "test",
           "debug_mode": true
         },
-        "ts": 1797306300549,
+        "ts": 1797308968190,
         "traffic": "test"
       },
       {
@@ -91,7 +91,7 @@
           "traffic_type": "test",
           "debug_mode": true
         },
-        "ts": 1797306333005,
+        "ts": 1797308999527,
         "traffic": "test"
       }
     ]
@@ -114,7 +114,7 @@
           "traffic_type": "test",
           "debug_mode": true
         },
-        "ts": 1797306289103,
+        "ts": 1797308959742,
         "traffic": "test",
         "blocked": true
       },
@@ -127,7 +127,7 @@
           "traffic_type": "test",
           "debug_mode": true
         },
-        "ts": 1797306289163,
+        "ts": 1797308959765,
         "traffic": "test",
         "blocked": true
       },
@@ -140,7 +140,7 @@
           "traffic_type": "test",
           "debug_mode": true
         },
-        "ts": 1797306291237,
+        "ts": 1797308961160,
         "traffic": "test"
       },
       {
@@ -150,7 +150,7 @@
           "traffic_type": "test",
           "debug_mode": true
         },
-        "ts": 1797306293878,
+        "ts": 1797308963316,
         "traffic": "test"
       },
       {
@@ -161,7 +161,7 @@
           "traffic_type": "test",
           "debug_mode": true
         },
-        "ts": 1797306296108,
+        "ts": 1797308965452,
         "traffic": "test"
       },
       {
@@ -174,7 +174,7 @@
           "traffic_type": "test",
           "debug_mode": true
         },
-        "ts": 1797306300549,
+        "ts": 1797308968190,
         "traffic": "test"
       },
       {
@@ -187,7 +187,7 @@
           "traffic_type": "test",
           "debug_mode": true
         },
-        "ts": 1797306333005,
+        "ts": 1797308999527,
         "traffic": "test"
       },
       {
@@ -198,20 +198,20 @@
           "traffic_type": "test",
           "debug_mode": true
         },
-        "ts": 1797306338439,
+        "ts": 1797309004877,
         "traffic": "test"
       },
       {
         "name": "listen_time",
         "params": {
           "track_id": "3133fcb6-06aa-460e-843d-199b640ec308",
-          "seconds": 38,
+          "seconds": 37,
           "reason": "track_change",
           "offline": false,
           "traffic_type": "test",
           "debug_mode": true
         },
-        "ts": 1797306338726,
+        "ts": 1797309005144,
         "traffic": "test"
       }
     ]
@@ -229,8 +229,8 @@
     }
   ],
   "playRequests": [
-    "{\"duration\":30,\"completed\":false,\"clientPlayId\":\"52dbe994-d09b-4d47-bada-b6ff71488cb3\",\"userId\":\"51ca5a1e-b62f-433b-bfe9-4006da6aa57c\"}",
-    "{\"duration\":35,\"completed\":false,\"clientPlayId\":\"52dbe994-d09b-4d47-bada-b6ff71488cb3\",\"userId\":\"51ca5a1e-b62f-433b-bfe9-4006da6aa57c\"}"
+    "{\"duration\":30,\"listenedSeconds\":30.17,\"positionSeconds\":30.17,\"playInstance\":1,\"source\":\"manual\",\"completed\":false,\"clientPlayId\":\"081d5413-12df-430c-89ab-f14e939f7fff\",\"userId\":\"51ca5a1e-b62f-433b-bfe9-4006da6aa57c\"}",
+    "{\"duration\":35,\"listenedSeconds\":35.48,\"positionSeconds\":35.49,\"playInstance\":1,\"source\":\"manual\",\"completed\":false,\"clientPlayId\":\"081d5413-12df-430c-89ab-f14e939f7fff\",\"userId\":\"51ca5a1e-b62f-433b-bfe9-4006da6aa57c\"}"
   ],
   "playPostStatuses": [
     201,
@@ -238,18 +238,23 @@
   ],
   "postsBeforeSwitch": 1,
   "postsAfterSwitch": 2,
-  "clientPlayId": "52dbe994-d09b-4d47-bada-b6ff71488cb3",
+  "clientPlayId": "081d5413-12df-430c-89ab-f14e939f7fff",
   "backendRowsForSession": 1,
   "backendSessionRow": {
-    "id": "d7ec4366-99fa-4789-b448-d8a2abf1a7c4",
-    "client_play_id": "52dbe994-d09b-4d47-bada-b6ff71488cb3",
+    "id": "e123aff4-3039-40ac-bd8a-6a4c717f123f",
+    "client_play_id": "081d5413-12df-430c-89ab-f14e939f7fff",
     "user_id": "51ca5a1e-b62f-433b-bfe9-4006da6aa57c",
     "track_id": "3133fcb6-06aa-460e-843d-199b640ec308",
     "duration": 35,
+    "listened_seconds": 35.48,
+    "position_seconds": 35.49,
+    "play_instance": 1,
+    "source": "manual",
     "completed": false,
+    "completed_at": null,
     "ip_address": "127.0.0.1",
     "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/160.0.0.0 Safari/537.36",
-    "created_at": "2026-12-15T03:45:33.056659Z"
+    "created_at": "2026-12-15T04:29:59.569802Z"
   },
   "consoleErrors": [],
   "pageErrors": []

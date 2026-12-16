@@ -1,12 +1,11 @@
 /**
- * Track-switch proof for the 30s recording fix.
+ * Track-switch proof for qualified-stream recording.
  *
- * Playback crosses 30s (backend Play written at the threshold), then switches
- * to another track. The switch re-sends the session's clientPlayId, so the
- * backend must UPDATE the existing row rather than insert a second one.
- *
- * Verifies through the backend plays API that the session ends with exactly
- * one row whose duration reflects the final play time.
+ * Verified playback crosses the threshold (backend Play written at
+ * qualification), then switches to another track. The switch re-sends the
+ * instance's clientPlayId, so the backend must UPDATE the existing row rather
+ * than insert a second one. The row's listened/position/completed fields
+ * reflect the final state of that instance.
  */
 import { chromium } from "playwright";
 import { writeFileSync } from "node:fs";
@@ -173,6 +172,10 @@ console.log(
       clientPlayId,
       backendRowsForSession: rowsForSession.length,
       backendDuration: rowsForSession[0]?.duration ?? null,
+      backendListenedSeconds: rowsForSession[0]?.listened_seconds ?? null,
+      backendPositionSeconds: rowsForSession[0]?.position_seconds ?? null,
+      backendPlayInstance: rowsForSession[0]?.play_instance ?? null,
+      backendSource: rowsForSession[0]?.source ?? null,
       backendCompleted: rowsForSession[0]?.completed ?? null,
       consoleErrors,
       pageErrors,
