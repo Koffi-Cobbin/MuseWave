@@ -201,6 +201,11 @@ is ignored). It passed a rolled-back local proof:
 3. Re-run `node script/reconcile-live.mjs`; the backend verdict should become
    `PASS (1 row)` and `trackPlaysDelta = 1`.
 
+**Residual risk:** the play endpoint is now public by design, so a malicious
+client can inflate `Track.plays` without authentication. Add rate limiting /
+IP throttling before promotion; the current anti-forgery cap only limits
+listened-time inflation, not request volume.
+
 **Return:** the response code and the Play row / `plays` delta.
 
 ---
