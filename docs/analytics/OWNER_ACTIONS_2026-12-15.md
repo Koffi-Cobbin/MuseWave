@@ -194,7 +194,7 @@ is ignored). It passed a rolled-back local proof:
 - authenticated POST → `201`, attributed to the token user even when the body
   named a different user.
 
-1. Commit/push the Backend change and pull it on PythonAnywhere.
+1. Pull commit `f7bf920` on PythonAnywhere (already pushed to `origin/main`).
 2. Reload the web app, then send one anonymous play with a throwaway
    `clientPlayId` and confirm `201` + one `Play` row with `user_id = null` and a
    `Track.plays` increment.
@@ -207,15 +207,13 @@ is ignored). It passed a rolled-back local proof:
 
 ## 11. Deploy the frontend and register `mw_traffic` — P0
 
-The live wire proved that gtag silently drops `traffic_type`; a local probe
-showed `mw_traffic` is serialized. The client, tests, harness, and docs now use
-`mw_traffic`.
+The frontend rename is deployed (`index-DROSpRlc.js`, commit `a0d7952`); app
+events now send `ep.mw_traffic=test`. Remaining owner actions:
 
-1. Rebuild and redeploy the Frontend (`https://muse-wave.web.app`).
-2. GA4 Admin → Custom definitions → create an **event-scoped** dimension with
+1. GA4 Admin → Custom definitions → create an **event-scoped** dimension with
    parameter name `mw_traffic` (scope: event).
-3. Archive the obsolete `traffic_type` dimension (it was never populated).
-4. Verify a `?test=1` hit contains `ep.mw_traffic=test`; once Data API access is
+2. Archive the obsolete `traffic_type` dimension (it was never populated).
+3. Verify a `?test=1` hit contains `ep.mw_traffic=test`; once Data API access is
    restored, query `customEvent:mw_traffic`.
 
 Until the dimension is registered, raw BigQuery rows will contain the parameter

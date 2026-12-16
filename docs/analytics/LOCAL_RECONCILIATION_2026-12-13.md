@@ -55,7 +55,7 @@ Run against `https://muse-wave.web.app` (bundle `index-DROSpRlc.js`) and the pro
 | GA4 Data API receipt | **BLOCKED (403)** | `runRealtimeReport` and property `GET` both `403 PERMISSION_DENIED` for the rotated service-account principal |
 | ±2% streams / ≤1% event loss | **UNVERIFIED** | No backend row and no GA4 Data API/BigQuery receipt; BigQuery billing is still disabled |
 
-**Backend fix verified locally (not deployed):** `create_play` now uses `@permission_classes([AllowAny])` and attributes only from `request.user` (a body `userId` is ignored). In a rolled-back transaction: anonymous POST `201` with `user=null` and `Track.plays +1`; same `clientPlayId` update `200` with one row; authenticated POST `201` attributed to the token user even when the body named another user. `manage.py check` clean. Production still returns `401` until this is deployed.
+**Backend fix verified locally (committed `f7bf920`, not deployed):** `create_play` now uses `@permission_classes([AllowAny])` and attributes only from `request.user` (a body `userId` is ignored). In a rolled-back transaction: anonymous POST `201` with `user=null` and `Track.plays +1`; same `clientPlayId` update `200` with one row; authenticated POST `201` attributed to the token user even when the body named another user. `manage.py check` clean. Production still returns `401` until this is deployed.
 
 **Post-fix follow-up required:** deploy the Backend, verify/turn off enhanced measurement on stream `16534214891`, re-add the service account to the GA4 property, register `mw_traffic`, then rerun the live harness. The Frontend rename is already deployed. Until then the production ±2% claim remains unverified.
 
