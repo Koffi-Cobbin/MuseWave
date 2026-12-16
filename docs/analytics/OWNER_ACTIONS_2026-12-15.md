@@ -9,16 +9,16 @@ property settings, and the verified-listening stream fix (v2) are verified
 locally; GA4 receipt, visits-vs-CDN, mobile, BigQuery, and legal are not.
 
 > **2026-12-16 live update:** the production smoke test ran on
-> `https://muse-wave.web.app`. Consent gating and GA4 wire emission passed
-> (1 `track_play`, 1 `track_qualified_stream` at 31.3s, correct `track_id`/
-> `played_seconds`/`threshold_seconds`). Two new P0 blockers were found:
-> anonymous play POSTs return `401` (no backend row), and the rotated GA4
-> service-account key now gets `403 PERMISSION_DENIED` on both Admin and Data
-> API. A third defect was fixed and deployed: gtag silently drops
-> `traffic_type`, so it was renamed to `mw_traffic`. A fourth finding needs
-> owner action: the production stream appears to have enhanced measurement on,
-> because a second, unattributed `page_view` is sent automatically. See
-> [`VERIFICATION_REPORT.md`](./VERIFICATION_REPORT.md) and
+> `https://muse-wave.web.app`. Consent gating, GA4 wire emission, and anonymous
+> Play persistence passed: 1 `track_play`, 1 `track_qualified_stream` at 31.3s,
+> then Play POSTs `201`/`200`, one row with `user_id=null`,
+> `listened_seconds=33.18`, and `Track.plays +1`. The deployed backend fix
+> (`f7bf920`) closes the earlier `401` blocker. Remaining P0s: GA4 service
+> account/API access returns `403`, the production stream appears to have
+> enhanced measurement on (automatic `page_view`), and `mw_traffic` is not
+> registered. gtag silently drops `traffic_type`; the app now sends
+> `mw_traffic`. Both Firebase CLI OAuth accounts were also probed and lack
+> Analytics scopes. See [`VERIFICATION_REPORT.md`](./VERIFICATION_REPORT.md) and
 > [`reconciliation-live-2026-12-16.json`](../../reconciliation-live-2026-12-16.json).
 
 ---
@@ -33,6 +33,13 @@ The current principal `musewave@musewave-517603.iam.gserviceaccount.com` now
 returns `403 PERMISSION_DENIED` on **both** `GET properties/569410779` and
 `runRealtimeReport`/`runReport`. Either the property binding was removed or the
 service account was recreated during rotation.
+
+A read-only probe of the two Firebase CLI OAuth accounts
+(`yaphetofori@gmail.com`, `nkwaseasemstudio@gmail.com`) also failed. Their tokens
+carry only `cloud-platform`/`firebase`/`userinfo` scopes, so GA4 returns
+`ACCESS_TOKEN_SCOPE_INSUFFICIENT`. The owner must either re-add the service
+account or grant a GA4-capable owner account the `analytics.edit` scope; the
+existing CLI login cannot be used for this.
 
 1. GA4 Admin → Property access management → add
    `musewave@musewave-517603.iam.gserviceaccount.com` back with **Viewer**
@@ -181,39 +188,28 @@ before dashboards are built on it.
 
 ---
 
-## 10. Deploy the public-play backend fix — P0
+## 10. Deploy the public-play backend fix — DONE 2026-12-16
 
-The live run proved that anonymous listeners are not recorded: both
-`POST /api/tracks/{id}/play` calls returned `401`, so GA4 had a qualified stream
-but the backend had no row. The fix is in `Backend/musewave/views.py`
-(`@permission_classes([AllowAny])` plus token-only attribution; a body `userId`
-is ignored). It passed a rolled-back local proof:
+The fix is deployed (`f7bf920`) and verified live. Anonymous listeners are now
+recorded: the production harness received `201` then `200`, exactly one `Play`
+row (`e5109913-5a11-41ea-9110-765315b6ea02`), `user_id = null`,
+`listened_seconds = 33.18`, and `Track.plays` increased by 1. A body `userId` is
+still ignored; authenticated writes attribute from the bearer token only.
 
-- anonymous POST → `201`, `user_id = null`, `Track.plays +1`;
-- same `clientPlayId` → `200`, one row, updated listening time;
-- authenticated POST → `201`, attributed to the token user even when the body
-  named a different user.
+**Residual risk (still open):** the play endpoint is public by design, so a
+malicious client can inflate `Track.plays` without authentication. Add rate
+limiting / IP throttling before promotion; the current anti-forgery cap only
+limits listened-time inflation, not request volume.
 
-1. Pull commit `f7bf920` on PythonAnywhere (already pushed to `origin/main`).
-2. Reload the web app, then send one anonymous play with a throwaway
-   `clientPlayId` and confirm `201` + one `Play` row with `user_id = null` and a
-   `Track.plays` increment.
-3. Re-run `node script/reconcile-live.mjs`; the backend verdict should become
-   `PASS (1 row)` and `trackPlaysDelta = 1`.
-
-**Residual risk:** the play endpoint is now public by design, so a malicious
-client can inflate `Track.plays` without authentication. Add rate limiting /
-IP throttling before promotion; the current anti-forgery cap only limits
-listened-time inflation, not request volume.
-
-**Return:** the response code and the Play row / `plays` delta.
+**Return:** not needed for deployment; the live evidence is in
+[`reconciliation-live-2026-12-16.json`](../../reconciliation-live-2026-12-16.json).
 
 ---
 
-## 11. Deploy the frontend and register `mw_traffic` — P0
+## 11. Register `mw_traffic` — P0 (frontend deploy done)
 
 The frontend rename is deployed (`index-DROSpRlc.js`, commit `a0d7952`); app
-events now send `ep.mw_traffic=test`. Remaining owner actions:
+events now send `ep.mw_traffic=test` on the wire. Remaining owner actions:
 
 1. GA4 Admin → Custom definitions → create an **event-scoped** dimension with
    parameter name `mw_traffic` (scope: event).

@@ -1,6 +1,6 @@
 {
-  "generatedAt": "2026-12-16T05:12:38.909Z",
-  "runId": "7dd8be94-103c-46a4-9f11-1f98a41c6265",
+  "generatedAt": "2026-12-16T05:42:55.963Z",
+  "runId": "44dbf425-3da7-4187-a900-b45e0e062edb",
   "baseUrl": "https://muse-wave.web.app",
   "apiUrl": "https://kofficobbin.pythonanywhere.com",
   "propertyId": "569410779",
@@ -16,7 +16,7 @@
     "login": "anonymous (set E2E_EMAIL/E2E_PASSWORD to test attribution)"
   },
   "preConsent": {
-    "url": "https://muse-wave.web.app/?test=1&mw_smoke=7dd8be94-103c-46a4-9f11-1f98a41c6265",
+    "url": "https://muse-wave.web.app/?test=1&mw_smoke=44dbf425-3da7-4187-a900-b45e0e062edb",
     "googleRequests": [],
     "gaCookies": [],
     "state": {
@@ -36,7 +36,7 @@
             "page_location": "https://muse-wave.web.app/",
             "mw_traffic": "test"
           },
-          "ts": 1797397962892,
+          "ts": 1797399780916,
           "traffic": "test",
           "blocked": true
         }
@@ -45,7 +45,7 @@
   },
   "postConsent": null,
   "playback": {
-    "qualifiedAfterMs": 31347,
+    "qualifiedAfterMs": 31349,
     "events": [
       {
         "name": "page_view",
@@ -112,7 +112,7 @@
             "page_location": "https://muse-wave.web.app/",
             "mw_traffic": "test"
           },
-          "ts": 1797397962892,
+          "ts": 1797399780916,
           "traffic": "test",
           "blocked": true
         },
@@ -124,7 +124,7 @@
             "page_location": "https://muse-wave.web.app/",
             "mw_traffic": "test"
           },
-          "ts": 1797397966389,
+          "ts": 1797399783467,
           "traffic": "test"
         },
         {
@@ -134,7 +134,7 @@
             "surface": "home",
             "mw_traffic": "test"
           },
-          "ts": 1797397967622,
+          "ts": 1797399784513,
           "traffic": "test"
         },
         {
@@ -146,7 +146,7 @@
             "queue_position": 0,
             "mw_traffic": "test"
           },
-          "ts": 1797397969221,
+          "ts": 1797399786258,
           "traffic": "test"
         },
         {
@@ -158,7 +158,7 @@
             "offline": false,
             "mw_traffic": "test"
           },
-          "ts": 1797398000623,
+          "ts": 1797399817636,
           "traffic": "test"
         },
         {
@@ -170,12 +170,12 @@
             "offline": false,
             "mw_traffic": "test"
           },
-          "ts": 1797398003670,
+          "ts": 1797399820694,
           "traffic": "test"
         }
       ]
     },
-    "collectHitCount": 7,
+    "collectHitCount": 6,
     "collectHits": [
       {
         "en": "page_view",
@@ -184,7 +184,7 @@
         "mw_traffic": null,
         "played_seconds": null,
         "threshold_seconds": null,
-        "url": "https://www.google-analytics.com/g/collect?v=2&tid=G-M68ZW4NXEG&gtm=45je6ce1v9327434510za208zd9327434510xf1&_p=1797397966386&gcd=13l3l3l3l1l1&npa=0&dma=0&cid=1561295670.1797397968&frm=0&ngs=1&pscdl=no"
+        "url": "https://www.google-analytics.com/g/collect?v=2&tid=G-M68ZW4NXEG&gtm=45je6ce1v9327434510za208zd9327434510xf1&_p=1797399783461&gcd=13l3l3l3l1l1&npa=0&dma=0&cid=699035946.1797399786&frm=0&ngs=1&pscdl=noa"
       },
       {
         "en": "page_view",
@@ -193,7 +193,7 @@
         "mw_traffic": "test",
         "played_seconds": null,
         "threshold_seconds": null,
-        "url": "https://www.google-analytics.com/g/collect?v=2&tid=G-M68ZW4NXEG&gtm=45je6ce1v9327434510za200zd9327434510xf1&_p=1797397966386&gcs=G101&gcd=13q3v3q3q5l1&npa=1&dma_cps=-&dma=0&_eu=AAAAAAQ&cid=1561295670."
+        "url": "https://www.google-analytics.com/g/collect?v=2&tid=G-M68ZW4NXEG&gtm=45je6ce1v9327434510za200zd9327434510xf1&_p=1797399783461&gcs=G101&gcd=13q3v3q3q5l1&npa=1&dma_cps=-&dma=0&_eu=AAAAAAQ&cid=699035946.1"
       },
       {
         "en": "search",
@@ -202,7 +202,7 @@
         "mw_traffic": "test",
         "played_seconds": null,
         "threshold_seconds": null,
-        "url": "https://www.google-analytics.com/g/collect?v=2&tid=G-M68ZW4NXEG&gtm=45je6ce1v9327434510za200zd9327434510xf1&_p=1797397966386&gcs=G101&gcd=13q3v3q3q5l1&npa=1&dma_cps=-&dma=0&_eu=AAAAAAQ&cid=1561295670."
+        "url": "https://www.google-analytics.com/g/collect?v=2&tid=G-M68ZW4NXEG&gtm=45je6ce1v9327434510za200zd9327434510xf1&_p=1797399783461&gcs=G101&gcd=13q3v3q3q5l1&npa=1&dma_cps=-&dma=0&_eu=AAAAAAQ&cid=699035946.1"
       },
       {
         "en": "track_play",
@@ -211,7 +211,7 @@
         "mw_traffic": "test",
         "played_seconds": null,
         "threshold_seconds": null,
-        "url": "https://www.google-analytics.com/g/collect?v=2&tid=G-M68ZW4NXEG&gtm=45je6ce1v9327434510za200zd9327434510xf1&_p=1797397966386&gcs=G101&gcd=13q3v3q3q5l1&npa=1&dma_cps=-&dma=0&_eu=AAAAAAQ&cid=1561295670."
+        "url": "https://www.google-analytics.com/g/collect?v=2&tid=G-M68ZW4NXEG&gtm=45je6ce1v9327434510za200zd9327434510xf1&_p=1797399783461&gcs=G101&gcd=13q3v3q3q5l1&npa=1&dma_cps=-&dma=0&_eu=AAAAAAQ&cid=699035946.1"
       },
       {
         "en": "track_qualified_stream",
@@ -220,16 +220,7 @@
         "mw_traffic": "test",
         "played_seconds": "30",
         "threshold_seconds": "30",
-        "url": "https://www.google-analytics.com/g/collect?v=2&tid=G-M68ZW4NXEG&gtm=45je6ce1v9327434510za200zd9327434510xf1&_p=1797397966386&gcs=G101&gcd=13q3v3q3q5l1&npa=1&dma_cps=-&dma=0&_eu=AAAAAAQ&cid=1561295670."
-      },
-      {
-        "en": "user_engagement",
-        "tid": "G-M68ZW4NXEG",
-        "track_id": null,
-        "mw_traffic": null,
-        "played_seconds": null,
-        "threshold_seconds": null,
-        "url": "https://www.google-analytics.com/g/collect?v=2&tid=G-M68ZW4NXEG&gtm=45je6ce1v9327434510za200zd9327434510xf1&_p=1797397966386&gcs=G101&gcd=13q3v3q3q5l1&npa=1&dma_cps=-&dma=0&_eu=AAAAAAQ&cid=1561295670."
+        "url": "https://www.google-analytics.com/g/collect?v=2&tid=G-M68ZW4NXEG&gtm=45je6ce1v9327434510za200zd9327434510xf1&_p=1797399783461&gcs=G101&gcd=13q3v3q3q5l1&npa=1&dma_cps=-&dma=0&_eu=AAAAAAQ&cid=699035946.1"
       },
       {
         "en": "listen_time",
@@ -238,43 +229,58 @@
         "mw_traffic": "test",
         "played_seconds": null,
         "threshold_seconds": null,
-        "url": "https://www.google-analytics.com/g/collect?v=2&tid=G-M68ZW4NXEG&gtm=45je6ce1v9327434510za200zd9327434510xf1&_p=1797397966386&gcs=G101&gcd=13q3v3q3q5l1&npa=1&dma_cps=-&dma=0&_eu=AAAAAAQ&cid=1561295670."
+        "url": "https://www.google-analytics.com/g/collect?v=2&tid=G-M68ZW4NXEG&gtm=45je6ce1v9327434510za200zd9327434510xf1&_p=1797399783461&gcs=G101&gcd=13q3v3q3q5l1&npa=1&dma_cps=-&dma=0&_eu=AAAAAAQ&cid=699035946.1"
       }
     ],
     "playRequests": [
       {
         "method": "POST",
-        "body": "{\"duration\":30,\"listenedSeconds\":30.25,\"positionSeconds\":30.26,\"playInstance\":1,\"source\":\"manual\",\"completed\":false,\"clientPlayId\":\"0f046b2a-38dd-4333-bce8-406ab7f284b2\"}"
+        "body": "{\"duration\":30,\"listenedSeconds\":30.25,\"positionSeconds\":30.26,\"playInstance\":1,\"source\":\"manual\",\"completed\":false,\"clientPlayId\":\"0237e040-1370-4ce8-9f9d-933edbed6d9d\"}"
       },
       {
         "method": "POST",
-        "body": "{\"duration\":33,\"listenedSeconds\":33.18,\"positionSeconds\":33.18,\"playInstance\":1,\"source\":\"manual\",\"completed\":false,\"clientPlayId\":\"0f046b2a-38dd-4333-bce8-406ab7f284b2\"}"
+        "body": "{\"duration\":33,\"listenedSeconds\":33.18,\"positionSeconds\":33.18,\"playInstance\":1,\"source\":\"manual\",\"completed\":false,\"clientPlayId\":\"0237e040-1370-4ce8-9f9d-933edbed6d9d\"}"
       }
     ],
     "playResponses": [
       {
-        "status": 401,
-        "body": "{\"message\":\"Authentication credentials were not provided.\"}"
+        "status": 201,
+        "body": "{\"id\":\"e5109913-5a11-41ea-9110-765315b6ea02\",\"client_play_id\":\"0237e040-1370-4ce8-9f9d-933edbed6d9d\",\"user_id\":null,\"track_id\":\"18d441bf-d199-4e9f-87cb-d3ebed8c6db3\",\"duration\":30.0,\"listened_seconds\":30.25,\"position_seconds\":30.26,\"play_instance\":1,\"source\":\"manual\",\"completed\":false,\"completed_at\":null,\"ip_address\":\"10.0.4.129\",\"user_agent\":\"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/160.0.0.0 Safari/537.36\",\"created_at\":\"2026-12-16T05:43:37.384460Z\"}"
       },
       {
-        "status": 401,
-        "body": "{\"message\":\"Authentication credentials were not provided.\"}"
+        "status": 200,
+        "body": "{\"id\":\"e5109913-5a11-41ea-9110-765315b6ea02\",\"client_play_id\":\"0237e040-1370-4ce8-9f9d-933edbed6d9d\",\"user_id\":null,\"track_id\":\"18d441bf-d199-4e9f-87cb-d3ebed8c6db3\",\"duration\":33.0,\"listened_seconds\":33.18,\"position_seconds\":33.18,\"play_instance\":1,\"source\":\"manual\",\"completed\":false,\"completed_at\":null,\"ip_address\":\"10.0.4.129\",\"user_agent\":\"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/160.0.0.0 Safari/537.36\",\"created_at\":\"2026-12-16T05:43:37.384460Z\"}"
       }
     ]
   },
   "backend": {
     "trackStatus": 200,
     "playsStatus": 200,
-    "trackPlays": 1,
-    "trackPlaysDelta": 0,
-    "totalRows": 1,
+    "trackPlays": 2,
+    "trackPlaysDelta": 1,
+    "totalRows": 2,
     "authMode": "anonymous",
-    "clientPlayId": "0f046b2a-38dd-4333-bce8-406ab7f284b2",
-    "rowsForSession": 0,
-    "latest": null,
+    "clientPlayId": "0237e040-1370-4ce8-9f9d-933edbed6d9d",
+    "rowsForSession": 1,
+    "latest": {
+      "id": "e5109913-5a11-41ea-9110-765315b6ea02",
+      "client_play_id": "0237e040-1370-4ce8-9f9d-933edbed6d9d",
+      "user_id": null,
+      "track_id": "18d441bf-d199-4e9f-87cb-d3ebed8c6db3",
+      "duration": 33,
+      "listened_seconds": 33.18,
+      "position_seconds": 33.18,
+      "play_instance": 1,
+      "source": "manual",
+      "completed": false,
+      "completed_at": null,
+      "ip_address": "10.0.4.129",
+      "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/160.0.0.0 Safari/537.36",
+      "created_at": "2026-12-16T05:43:37.384460Z"
+    },
     "playPostStatuses": [
-      401,
-      401
+      201,
+      200
     ]
   },
   "ga4": {
@@ -291,11 +297,7 @@
       "standard track: runReport 403: {\n  \"error\": {\n    \"code\": 403,\n    \"message\": \"User does not have sufficient permissions for this property. To learn more about Property ID, see https://developers.google.com/analytics/devguides/reporting/data/v1/property-id.\",\n    \"status\": \"PERMISSION_DENIED\"\n  }\n}\n"
     ]
   },
-  "consoleErrors": [
-    "Failed to load resource: the server responded with a status of 404 ()",
-    "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
-    "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
-  ],
+  "consoleErrors": [],
   "pageErrors": [],
   "verdict": {
     "consentGate": "PASS",
@@ -303,8 +305,8 @@
     "playHitOnWire": "PASS",
     "pageViewTagCoverage": "FAIL (1/2 page_view hits lack mw_traffic; check enhanced measurement)",
     "ga4RealtimeReceipt": "BLOCKED (Data API 403)",
-    "oneBackendRowPerInstance": "BLOCKED (401 on every play POST)",
-    "backendTrackPlaysIncrement": "BLOCKED (401)",
+    "oneBackendRowPerInstance": "PASS",
+    "backendTrackPlaysIncrement": "PASS",
     "qualifiedParity": "BLOCKED (GA4 Data API 403)",
     "gaRealtimeCounts": {
       "track_play": 0,

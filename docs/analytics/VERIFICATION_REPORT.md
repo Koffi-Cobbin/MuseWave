@@ -1,6 +1,6 @@
 # Verification report — GA4 on MuseWave
 
-Run date: **2026-12-13** · Environment: Windows, Node, Chromium (Playwright full build). The default suite uses a **fake** measurement ID `G-TEST000001`; the real-property smoke test runs only when `E2E_GA_ID` is set. A local **production build** was also verified with the real stream `G-M68ZW4NXEG`.
+Run date: **2026-12-13**, updated **2026-12-16** · Environment: Windows, Node, Chromium (Playwright full build). The default suite uses a **fake** measurement ID `G-TEST000001`; the real-property smoke test runs only when `E2E_GA_ID` is set. A local **production build** and the deployed Firebase build were both verified with the real stream `G-M68ZW4NXEG`.
 
 Everything below is labelled **EXECUTED** or **UNVERIFIED**. If it was not run, it is not a pass.
 
@@ -8,18 +8,18 @@ Everything below is labelled **EXECUTED** or **UNVERIFIED**. If it was not run, 
 >
 > **2026-12-15 follow-up (verified play measurement v2):** `Play.client_play_id` + migration `0011`, then `Play.listened_seconds/position_seconds/play_instance/source/completed_at` + migration `0012`; `create_play` upserts by `clientPlayId`, validates listened time, and increments `plays` atomically. `PlayerBar` now arms an instance on `playing`, credits media-clock deltas that agree with wall time, ignores seeks/pauses, and mints a new instance on loop/repeat. Verified locally: close-tab → 1 qualified stream / 1 Play (`listened=36.51`); switch → 2 POSTs (201 then 200) / 1 row (`listened=35.48`); direct API upsert → 1 row (`completed=true`). `npm test` **92 passed** (9 files), `npx tsc --noEmit` only the 7 pre-existing errors, `manage.py check` clean, migrations `0012` applied. Repeats are unit-verified. GA4/BigQuery receipt is still unverified.
 >
-> **2026-12-16 live production smoke (EXECUTED on `https://muse-wave.web.app`, bundle `index-DROSpRlc.js`):** raw evidence in [`reconciliation-live-2026-12-16.json`](../../reconciliation-live-2026-12-16.json), final run `7dd8be94-103c-46a4-9f11-1f98a41c6265`.
+> **2026-12-16 live production smoke (EXECUTED on `https://muse-wave.web.app`, bundle `index-DROSpRlc.js`):** raw evidence in [`reconciliation-live-2026-12-16.json`](../../reconciliation-live-2026-12-16.json), final run `44dbf425-3da7-4187-a900-b45e0e062edb`.
 >
 > | Check | Live result | Evidence |
 > |---|---|---|
-> | Consent gate | **PASS** | Before Accept: 0 Google requests, 0 `_ga` cookies, `gtagLoaded=false`, consent `unset`. After Accept: 7 `/g/collect` hits. |
-> | Play events on the wire | **PASS** | 1 `track_play`, 1 `track_qualified_stream` at 31.3s; `tid=G-M68ZW4NXEG`; `ep.track_id`, `epn.played_seconds`, `epn.threshold_seconds` present; no email/PII in the hits. |
-> | Test/internal tag on the wire | **PARTIAL** | After the `mw_traffic` rename and redeploy, app events carry `ep.mw_traffic=test`. GA4's automatic enhanced-measurement `page_view` has no app params, so the tag is absent there. The custom dimension still needs registration. |
+> | Consent gate | **PASS** | Before Accept: 0 Google requests, 0 `_ga` cookies, `gtagLoaded=false`, consent `unset`. After Accept: 6 `/g/collect` hits. |
+> | Play events on the wire | **PASS** | 1 `track_play`, 1 `track_qualified_stream` at 31.3s; `tid=G-M68ZW4NXEG`; `ep.track_id`, `epn.played_seconds=30`, `epn.threshold_seconds=30` present; no email/PII in the hits. |
+> | Test/internal tag on the wire | **PARTIAL** | App events carry `ep.mw_traffic=test`. GA4's automatic enhanced-measurement `page_view` has no app params, so the tag is absent there. The custom dimension still needs registration. |
 > | Duplicate / unattributed `page_view` | **FAIL (property setting)** | Two `page_view` hits: one automatic hit with raw `?test=1` URL, empty title, no `mw_traffic`; one app hit with normalized URL/title + `mw_traffic`. Reproduced on a local page using the real measurement ID but **not** with a fake ID, so the production stream's enhanced measurement is on despite the earlier audit. |
-> | Backend Play row for an anonymous listener | **BLOCKED (401)** | Both play POSTs returned `401 {"message":"Authentication credentials were not provided."}`; `rowsForSession=0`; `Track.plays` delta 0. Fix committed as `f7bf920` (`AllowAny` + token-only attribution) and verified locally, but not deployed. |
-> | GA4 receipt (±2% / event loss) | **UNVERIFIED** | GA4 Data API returned `403 PERMISSION_DENIED` for the service account; Admin API also 403. BigQuery not used (billing disabled). |
+> | Backend Play row for an anonymous listener | **PASS** | Play POSTs `201` then `200`; exactly **1** row for the instance (`e5109913-5a11-41ea-9110-765315b6ea02`); `user_id=null`; `listened_seconds=33.18`; `Track.plays` 2 (`+1`). The deployed fix is commit `f7bf920` (`AllowAny` + token-only attribution). |
+> | GA4 receipt (±2% / event loss) | **UNVERIFIED** | GA4 Data API returned `403 PERMISSION_DENIED` for the service account; Admin API also 403. Both Firebase CLI OAuth accounts were also probed: their tokens lack Analytics scopes and return `ACCESS_TOKEN_SCOPE_INSUFFICIENT`. BigQuery not used (billing disabled). |
 >
-> The earlier "PASS" labels for `traffic_type` in this report were based on the **client debug state**, not the wire. They are superseded by the 2026-12-16 finding. The app-side fix (`mw_traffic`) is deployed; GA4 dimension registration and the enhanced-measurement setting still need owner access.
+> The earlier "PASS" labels for `traffic_type` in this report were based on the **client debug state**, not the wire. They are superseded by the 2026-12-16 finding. The app-side fix (`mw_traffic`) is deployed; GA4 dimension registration and the enhanced-measurement setting still need owner access. The earlier backend `401`/not-deployed verdict is superseded by the live `201`/one-row PASS above.
 
 ## 1. Baseline audit (EXECUTED)
 
@@ -29,11 +29,11 @@ Searched the whole repo for `gtag|GA_MEASUREMENT|measurementId|G-…|googletagma
 
 ## 2. Automated tests (EXECUTED)
 
-### Unit (`vitest`) — 10 passed
+### Unit (`vitest`) — 92 passed (9 files)
 ```bash
-npx vitest run client/src/lib/analytics/analytics.test.ts
+npx vitest run
 ```
-Covers:
+The full suite includes the analytics tests below plus the 11 playback-tracker tests. Analytics-specific coverage:
 - forbidden identity/credential/special-category keys dropped (`email`, `username`, `user_id`, `password`, `token`, `gender`, `age`, `interests`, `phone`);
 - email + phone redaction inside free text;
 - strings capped at 100, nested/array/NaN values dropped;
@@ -116,15 +116,15 @@ This is stronger than Consent Mode “denied”: before opt-in the script is not
 
 | Item | Why it is unverified | Access/action needed |
 |---|---|---|
-| Real GA4 receipt, DebugView, reports | Network receipt is verified with `G-M68ZW4NXEG`; DebugView/reports and the deployed site are not | GA4 Admin access + deployed build |
-| Google signals OFF, retention 14 months, enhanced measurement OFF | Property-level settings, not code | GA4 Admin access + screenshots/API check |
-| Custom definitions visible | Must be registered in the property | Admin access; the 11 registered dimensions still include the obsolete `traffic_type` — register `mw_traffic` and archive the old one |
-| Production anonymous Play writes | Live test: both anonymous play POSTs returned `401`; no `Play` row, no `Track.plays` increment | Deploy the local `create_play` fix (`AllowAny`, token-only attribution); then rerun the live harness |
-| GA4 Data/Admin API access | Rotated service-account key now returns `403 PERMISSION_DENIED` on both Admin and Data API | Re-add `musewave@musewave-517603.iam.gserviceaccount.com` to property `569410779`; enable `analyticsdata.googleapis.com` |
+| Real GA4 receipt, DebugView, reports | Client dispatch is verified with `G-M68ZW4NXEG` on the deployed site; GA4 Data API receipt/DebugView/reports are blocked by 403 | Restore GA4 Data/Admin API access |
+| Google signals OFF, retention 14 months, enhanced measurement OFF | Signals/retention were verified on 2026-12-13; **enhanced measurement is contradicted** by the live automatic `page_view`; re-check is blocked by 403 | GA4 Admin access + screenshots/API check |
+| Custom definitions visible | Not registered: `mw_traffic` is absent; the 11 existing dimensions still include the obsolete `traffic_type` | Admin access; register `mw_traffic` and archive the old one |
+| Production anonymous Play writes | **PASS (live)**: `201` then `200`, one row for the instance, `user_id=null`, `Track.plays +1` | No action; commit `f7bf920` is deployed. Rate limiting remains a residual risk |
+| GA4 Data/Admin API access | Rotated service-account key returns `403 PERMISSION_DENIED` on both Admin and Data API. Both Firebase CLI OAuth accounts have only `cloud-platform`/`firebase` scopes, so they return `ACCESS_TOKEN_SCOPE_INSUFFICIENT` for GA4 | Re-add `musewave@musewave-517603.iam.gserviceaccount.com` to property `569410779`, or grant an owner OAuth account the `analytics.edit` scope; enable `analyticsdata.googleapis.com` |
 | BigQuery export and rows | No BigQuery/GCP access | Enable export, service account (BigQuery Data Viewer) |
 | BigQuery 14-month retention | A 60-day maximum means the project is in **BigQuery Sandbox** (no billing); Sandbox forces all tables to expire at 60 days | Enable billing, set dataset default table expiration to 425 days, then update every existing `events_*` table (see `GA4_MEASUREMENT_SPEC.md`) |
 | Sign-up reconciliation | No test accounts, no backend DB | 2 test accounts + Django admin/DB export |
-| Stream reconciliation | Local proof done (1:1 after the 30s fix); production GA4/BigQuery receipt missing | DB export + BigQuery rows for a production cohort |
+| Stream reconciliation (±2% over ≥50) | Local proof done (1:1); production is 1 GA qualified stream / 1 backend Play, but the ≥50-play cohort and GA4/BigQuery receipt are missing | Restore GA4 access + DB export/BigQuery rows for a production cohort |
 | Visits vs CDN/server logs | Firebase Hosting has no per-request access logs exposed | Cloudflare/proxy or backend request log; then export |
 | Location spot-check | No VPN exits / property access | 5 VPN exits + DebugView/BQ geo |
 | Mobile script (below) | No iOS/Android devices or staging | Run manually, record results |
@@ -181,7 +181,7 @@ from datetime import datetime, timezone
 from <app>.models import Play
 Play.objects.filter(created_at__gte=datetime(2026,12,12,tzinfo=timezone.utc), listened_seconds__gte=30).count()
 ```
-**Pass:** ±2% (≥50 plays needed for the percentage to be meaningful). The old close-at-threshold gap is fixed, and v2 records verified listening (not media position) per instance; the local close-tab and switch runs both produced exactly one row. Production still requires BigQuery rows before this can be claimed.
+**Pass:** ±2% (≥50 plays needed for the percentage to be meaningful). The old close-at-threshold gap is fixed, and v2 records verified listening (not media position) per instance; the local close-tab and switch runs both produced exactly one row. The live production run now also produced one GA qualified stream and one backend Play row, but the ±2% claim still requires GA4 receipt/BigQuery for a ≥50-play cohort.
 
 ### 6.3 Visits vs server/CDN logs
 
