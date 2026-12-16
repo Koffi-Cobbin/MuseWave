@@ -14,9 +14,9 @@
 
 **Verified in Chromium (Playwright):** zero requests to `googletagmanager.com` / `google-analytics.com` and zero `_ga*` cookies before consent, after decline (+reload), and after withdrawal. See `VERIFICATION_REPORT.md`.
 
-**Not verified:** real GA4 receipt/BigQuery rows (GA4 Data API returned no rows for the local test window), BigQuery deletion, mobile browsers/service worker caching.
+**Not verified:** real GA4 receipt/BigQuery rows (the Data API now returns `403`; the service account and both Firebase CLI OAuth accounts lack access/scope), BigQuery deletion, mobile browsers/service worker caching.
 
-**Property settings verified 2026-12-13 via Admin API:** Google Signals **disabled**, data retention **14 months**, enhanced measurement **off**, 11 custom dimensions + 4 custom metrics registered, and the 8 required key events present. `purchase` remains a non-deletable GA4 default key event; the app does not emit purchase events.
+**Property settings verified 2026-12-13 via Admin API:** Google Signals **disabled**, data retention **14 months**, enhanced measurement reported **off**, 11 custom dimensions + 4 custom metrics registered, and the 8 required key events present. `purchase` remains a non-deletable GA4 default key event; the app does not emit purchase events. **2026-12-16 correction:** the live site still sends an automatic enhanced-measurement `page_view` (raw URL, empty title, no app params), so enhanced measurement must be checked and turned off. `mw_traffic` is not registered; the obsolete `traffic_type` should be archived. The Admin API re-check is blocked by `403`.
 
 ## 2. Data inventory (what leaves the browser)
 
