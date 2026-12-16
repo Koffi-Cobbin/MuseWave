@@ -26,10 +26,10 @@
 | Client identifier (`_ga` cookie) | `GA1.1.123.456` | GA4 / BigQuery | New vs returning, sessions, DAU/WAU/MAU | Consent | Cookie up to 2 years (GA4 default); event retention 14 months |
 | Approximate location | country, city | GA4 (derived from IP) | Geography reporting | Consent | 14 months |
 | Device/tech | browser, OS, device category, language, screen | GA4 | Tech reporting | Consent | 14 months |
-| Event parameters | `track_id`, `playlist_id`, `search_term`, `seconds`, `played_seconds`, `traffic_type`, `offline`, `autoplay`… | GA4 / BigQuery | Product analytics, reconciliation | Consent | 14 months |
+| Event parameters | `track_id`, `playlist_id`, `search_term`, `seconds`, `played_seconds`, `mw_traffic`, `offline`, `autoplay`… | GA4 / BigQuery | Product analytics, reconciliation | Consent | 14 months |
 | Free-text search term | `"burna boy"` (email/phone redacted) | GA4 / BigQuery | Search demand | Consent | 14 months |
 | Consent decision | `granted`/`denied` | **This browser only** (`localStorage`) | Remember choice | Necessary (local storage exemption) | Until cleared/withdrawn |
-| Internal/test flag | `traffic_type=test` | GA4 / BigQuery | Data quality | Consent | 14 months |
+| Internal/test flag | `mw_traffic=test` | GA4 / BigQuery | Data quality | Consent | 14 months |
 
 ### Never sent
 Name, username, email, password, access/refresh tokens, user ID, IP address (GA4 does not log it), precise location, contacts, microphone/audio, uploaded files, age, gender, interests, advertising identifiers, Google signals data.

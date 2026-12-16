@@ -8,23 +8,43 @@ repo does not contain. Each row says exactly what to do and what to send back.
 property settings, and the verified-listening stream fix (v2) are verified
 locally; GA4 receipt, visits-vs-CDN, mobile, BigQuery, and legal are not.
 
+> **2026-12-16 live update:** the production smoke test ran on
+> `https://muse-wave.web.app`. Consent gating and GA4 wire emission passed
+> (1 `track_play`, 1 `track_qualified_stream` at 31.3s, correct `track_id`/
+> `played_seconds`/`threshold_seconds`). Two new P0 blockers were found:
+> anonymous play POSTs return `401` (no backend row), and the rotated GA4
+> service-account key now gets `403 PERMISSION_DENIED` on both Admin and Data
+> API. A third defect was fixed and deployed: gtag silently drops
+> `traffic_type`, so it was renamed to `mw_traffic`. A fourth finding needs
+> owner action: the production stream appears to have enhanced measurement on,
+> because a second, unattributed `page_view` is sent automatically. See
+> [`VERIFICATION_REPORT.md`](./VERIFICATION_REPORT.md) and
+> [`reconciliation-live-2026-12-16.json`](../../reconciliation-live-2026-12-16.json).
+
 ---
 
-## 1. Rotate the exposed service-account key — P0
+## 1. Restore GA4 access for the rotated service account — P0
 
-The key `musewave@musewave-517603.iam.gserviceaccount.com` (key id
-`85ace2cd9de8dbcc03f3fb54738e35083173be6a`) was pasted into a chat, so treat it
-as compromised. It is currently stored outside the repo at
-`C:\Users\3Farmate Robotics\.config\musewave\ga4-service-account.json` and has
-no GA4 property role (the admin binding was removed after setup).
+The old key `85ace2cd9de8dbcc03f3fb54738e35083173be6a` was exposed in a chat and
+has been rotated. The replacement key is stored outside the repo at
+`C:\Users\3Farmate Robotics\.config\musewave\ga4-service-account.json`.
 
-1. GCP console → IAM & Admin → Service Accounts → `musewave@musewave-517603` →
-   Keys → delete key `85ace2cd…`.
-2. Create a new JSON key only if an audit re-run is needed, download it to
-   `%USERPROFILE%\.config\musewave\`, and never paste its contents anywhere.
-3. Delete the old local file.
+The current principal `musewave@musewave-517603.iam.gserviceaccount.com` now
+returns `403 PERMISSION_DENIED` on **both** `GET properties/569410779` and
+`runRealtimeReport`/`runReport`. Either the property binding was removed or the
+service account was recreated during rotation.
 
-**Return:** confirmation that the old key id is gone.
+1. GA4 Admin → Property access management → add
+   `musewave@musewave-517603.iam.gserviceaccount.com` back with **Viewer**
+   (Admin only if the audit needs to write custom dimensions).
+2. In GCP project `musewave-517603`, enable
+   `analyticsdata.googleapis.com` (and `analyticsadmin.googleapis.com` if it is
+   off).
+3. Re-run `node script/ga4-audit.mjs` and confirm property access, then re-run
+   `node script/reconcile-live.mjs`.
+
+**Return:** confirmation that the service account can read property `569410779`
+and call the Data API. Delete the old key if it still exists.
 
 ---
 
@@ -72,6 +92,10 @@ qualified streams. The verified-listening fix (v2) makes GA
 `track_qualified_stream` and backend `Play` rows 1:1 per instance, including
 repeats; use `listened_seconds` (not `duration`) on the backend side.
 
+If BigQuery billing remains off, the first receipt/±2% smoke test can be run
+with the GA4 Data API + DebugView instead; BigQuery is still required for the
+event-loss and raw-parameter audits, but not for the initial live check.
+
 **Return:** the two query results plus the backend count for the same UTC
 window.
 
@@ -101,10 +125,15 @@ The mobile script in `VERIFICATION_REPORT.md` has never been run. It needs:
 
 ---
 
-## 7. GA4 UI-only settings to confirm — P1
+## 7. GA4 UI-only settings to confirm — P0/P1
 
 The Admin API does not expose these. In GA4 Admin, confirm:
 
+- **Enhanced measurement: OFF** for the production web stream
+  (`16534214891`), including **Page views** and **Page changes based on browser
+  history events**. The live run shows a second `page_view` with a raw
+  `?test=1` URL, empty title, and no app params; it reproduces with the real
+  measurement ID but not with a fake ID. This is a P0 data-quality defect.
 - Data settings → **Internal traffic**: definition excludes office/VPN ranges,
   or the filter is intentionally off.
 - Advertising → **Ads personalization**: off (the app serves a global audience
@@ -112,7 +141,7 @@ The Admin API does not expose these. In GA4 Admin, confirm:
 - Data collection → **Granular location and device data collection**: decide
   and record the choice.
 
-**Return:** a screenshot of each.
+**Return:** a screenshot of each, especially the enhanced-measurement toggles.
 
 ---
 
@@ -149,6 +178,63 @@ This means backend `Play` now means "qualified stream instance", not "completed
 session"; completion is the separate `completed`/`completed_at` flag. If a
 different definition is wanted (for example, one play per track per day), say so
 before dashboards are built on it.
+
+---
+
+## 10. Deploy the public-play backend fix — P0
+
+The live run proved that anonymous listeners are not recorded: both
+`POST /api/tracks/{id}/play` calls returned `401`, so GA4 had a qualified stream
+but the backend had no row. The fix is in `Backend/musewave/views.py`
+(`@permission_classes([AllowAny])` plus token-only attribution; a body `userId`
+is ignored). It passed a rolled-back local proof:
+
+- anonymous POST → `201`, `user_id = null`, `Track.plays +1`;
+- same `clientPlayId` → `200`, one row, updated listening time;
+- authenticated POST → `201`, attributed to the token user even when the body
+  named a different user.
+
+1. Commit/push the Backend change and pull it on PythonAnywhere.
+2. Reload the web app, then send one anonymous play with a throwaway
+   `clientPlayId` and confirm `201` + one `Play` row with `user_id = null` and a
+   `Track.plays` increment.
+3. Re-run `node script/reconcile-live.mjs`; the backend verdict should become
+   `PASS (1 row)` and `trackPlaysDelta = 1`.
+
+**Return:** the response code and the Play row / `plays` delta.
+
+---
+
+## 11. Deploy the frontend and register `mw_traffic` — P0
+
+The live wire proved that gtag silently drops `traffic_type`; a local probe
+showed `mw_traffic` is serialized. The client, tests, harness, and docs now use
+`mw_traffic`.
+
+1. Rebuild and redeploy the Frontend (`https://muse-wave.web.app`).
+2. GA4 Admin → Custom definitions → create an **event-scoped** dimension with
+   parameter name `mw_traffic` (scope: event).
+3. Archive the obsolete `traffic_type` dimension (it was never populated).
+4. Verify a `?test=1` hit contains `ep.mw_traffic=test`; once Data API access is
+   restored, query `customEvent:mw_traffic`.
+
+Until the dimension is registered, raw BigQuery rows will contain the parameter
+but GA4 reports/Data API will not expose it.
+
+**Return:** screenshot of the `mw_traffic` dimension and one hit showing
+`ep.mw_traffic`.
+
+---
+
+## 12. Optional production test account — P2
+
+Anonymous playback is the primary production path after the backend fix. If
+authenticated attribution also needs a live proof, create a dedicated test
+account and run the harness with `E2E_EMAIL`/`E2E_PASSWORD`; it logs in before
+playing and records `authMode=authenticated`. Do not reuse a real user's
+credentials.
+
+**Return:** the harness `backend.authMode` and the attributed `Play.user_id`.
 
 ---
 

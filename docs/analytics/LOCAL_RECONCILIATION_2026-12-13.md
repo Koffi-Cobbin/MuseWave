@@ -41,6 +41,26 @@ Additional checks:
 
 ---
 
+## 0b. Live production follow-up — 2026-12-16 (EXECUTED)
+
+Run against `https://muse-wave.web.app` (bundle `index-DROSpRlc.js`) and the production API. Raw evidence: [`reconciliation-live-2026-12-16.json`](../../reconciliation-live-2026-12-16.json), final run `7dd8be94-103c-46a4-9f11-1f98a41c6265`.
+
+| Check | Result | Evidence |
+|---|---|---|
+| Consent gate before Accept | **PASS** | 0 Google requests, 0 `_ga` cookies, `gtagLoaded=false`, consent `unset` |
+| Events after Accept | **PASS** | 7 `/g/collect` hits; 1 `track_play`, 1 `track_qualified_stream` at 31.3s; `tid=G-M68ZW4NXEG`; `ep.track_id`, `epn.played_seconds`, `epn.threshold_seconds` on the wire; no email/PII |
+| Test/internal tag | **PARTIAL** | `traffic_type` was dropped by gtag; renamed to `mw_traffic`, redeployed, and app events now send `ep.mw_traffic=test`. The automatic enhanced-measurement `page_view` still has no app params, and the GA4 custom dimension still needs registration |
+| Duplicate / unattributed `page_view` | **FAIL (property setting)** | Two `page_view` hits: one automatic (raw `?test=1` URL, empty title, no `mw_traffic`) and one app event (normalized URL/title + `mw_traffic`). Reproduced with the real measurement ID on a local page; not reproduced with a fake ID — enhanced measurement appears to be on |
+| Anonymous Play row | **BLOCKED (401)** | Both play POSTs returned `401 {"message":"Authentication credentials were not provided."}`; 0 rows for the session; `Track.plays` unchanged |
+| GA4 Data API receipt | **BLOCKED (403)** | `runRealtimeReport` and property `GET` both `403 PERMISSION_DENIED` for the rotated service-account principal |
+| ±2% streams / ≤1% event loss | **UNVERIFIED** | No backend row and no GA4 Data API/BigQuery receipt; BigQuery billing is still disabled |
+
+**Backend fix verified locally (not deployed):** `create_play` now uses `@permission_classes([AllowAny])` and attributes only from `request.user` (a body `userId` is ignored). In a rolled-back transaction: anonymous POST `201` with `user=null` and `Track.plays +1`; same `clientPlayId` update `200` with one row; authenticated POST `201` attributed to the token user even when the body named another user. `manage.py check` clean. Production still returns `401` until this is deployed.
+
+**Post-fix follow-up required:** deploy the Backend, verify/turn off enhanced measurement on stream `16534214891`, re-add the service account to the GA4 property, register `mw_traffic`, then rerun the live harness. The Frontend rename is already deployed. Until then the production ±2% claim remains unverified.
+
+---
+
 ## 1. Environment and access
 
 | Item | Value |
@@ -87,7 +107,7 @@ Raw output: `Frontend/ga4-audit-output.json`.
 | Time zone / currency | Africa/Accra / GHS | — |
 | Google Signals | `GOOGLE_SIGNALS_DISABLED` | **PASS** |
 | Data retention | `FOURTEEN_MONTHS` | **PASS** |
-| Enhanced measurement | all toggles off | **PASS** |
+| Enhanced measurement | all toggles off | **CONTRADICTED 2026-12-16** — a live automatic `page_view` (raw URL, empty title, no app params) was reproduced with the real measurement ID; verify the toggle |
 | Web stream | `G-M68ZW4NXEG`, default URI `https://muse-wave.web.app` | **PASS** |
 | Custom dimensions | 11 registered | **PASS** (11 registrable + built-in `debug_mode`) |
 | Custom metrics | 4 registered | **PASS** |
@@ -100,6 +120,8 @@ Raw output: `Frontend/ga4-audit-output.json`.
 ### Registered custom dimensions
 
 `traffic_type`, `track_id`, `playlist_id`, `surface`, `method`, `direction`, `content_type`, `reason`, `visibility`, `offline`, `autoplay`.
+
+> **2026-12-16 correction:** the `traffic_type` dimension was never populated — gtag silently drops that GA4-managed parameter. Register `mw_traffic` instead and archive the old dimension. The list above records what existed at audit time.
 
 ### Registered custom metrics
 
@@ -260,7 +282,7 @@ These are product/legal decisions, not code defects. The current code applies a 
 
 Also note:
 
-- `traffic_type=test` is a query-time tag, not a GA4 data filter. Test events remain in standard reports unless filtered in Explorations/BigQuery or a separate stream/property is used.
+- `mw_traffic=test` is a query-time tag, not a GA4 data filter. Test events remain in standard reports unless filtered in Explorations/BigQuery or a separate stream/property is used. (The original `traffic_type` name was replaced on 2026-12-16 because gtag dropped it.)
 - Internal-traffic filtering is IP-based and requires UI configuration; it is not verifiable through the Admin API used here.
 - Google Signals is off (verified), so demographics/interests and cross-device are unavailable by design.
 
@@ -273,7 +295,7 @@ Also note:
 | Strict opt-in before any Google request | **PASS (client)** | Existing Playwright suite; zero Google requests before Accept |
 | Google Signals off | **PASS** | Admin API `GOOGLE_SIGNALS_DISABLED` |
 | 14-month GA4 retention | **PASS** | Admin API `FOURTEEN_MONTHS` |
-| Enhanced measurement off | **PASS** | Admin API: no enabled toggles |
+| Enhanced measurement off | **CONTRADICTED 2026-12-16** — the live wire shows an automatic `page_view`; the Admin API re-check is blocked by 403 |
 | 8 key events | **PASS** | Admin API; `purchase` default remains non-deletable |
 | 11 dimensions + 4 metrics | **PASS** | Admin API |
 | Sign-ups: GA = backend | **CONDITIONAL** | 2/2 client/network + backend `201/200`; GA4 receipt unverified |

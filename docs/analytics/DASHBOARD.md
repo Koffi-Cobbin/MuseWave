@@ -4,7 +4,7 @@ Audience: founder/artist ops. One page, five rows, plus a data-quality strip. Bu
 
 ## Global filters
 
-- `traffic_type = external` (exclude `internal` and `test` everywhere).
+- `mw_traffic = external` (exclude `internal` and `test` everywhere). Renamed from `traffic_type` on 2026-12-16 because gtag drops the GA4-managed `traffic_type` parameter.
 - Exclude `debug_mode = true` from production cards (keep a DebugView tab for QA).
 - Date range default: last 28 days vs previous 28; toggle 7/90 days.
 - Report only aggregated data; no user-level rows, no PII.
@@ -86,8 +86,8 @@ Guardrails:
 
 | Tile | Definition | Alert |
 |---|---|---|
-| Events by `traffic_type` | external/internal/test counts | test > 0 in production reports → filter bug |
-| Events missing `traffic_type` | count | > 0 → client regression |
+| Events by `mw_traffic` | external/internal/test counts | test > 0 in production reports → filter bug |
+| Events missing `mw_traffic` | count | > 0 → client regression **or** GA4's automatic enhanced-measurement `page_view` (turn it off) |
 | Duplicate `track_play` | same user+track within 5s | > 0.5% → double-fire regression |
 | Parameter coverage | share of events with expected params | < 100% → registration/release regression |
 | Consent pre-hits | from Playwright/CI, not GA | any failure blocks release |

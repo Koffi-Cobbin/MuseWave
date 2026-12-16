@@ -71,7 +71,7 @@ It prints JSON for: property details, web streams, enhanced-measurement toggles,
 - Decline/withdraw: `ga-disable-<ID>` kill switch, consent update denied, `_ga*` cookie deletion, queue cleared; no further hits.
 - SPA `page_view` on every route change (GA4 `send_page_view: false`); landing view re-sent when consent is granted late.
 - PII scrubbing: forbidden keys (email, username, user_id, password, token, phone, age, gender, interests, geo…), email/phone redaction in free text, 100-char cap, nested values dropped, URLs stripped to UTM-only, dynamic path segments normalised (`/artist/:slug`, `/playlists/:id`, `/playlists/link/:token`, `/verify-email/:uid/:token`, `/reset-password/:uid/:token`).
-- `traffic_type` (`external|internal|test`) on every event via `?internal=1`, `?test=1`, `localStorage.mw_internal=1`.
+- `mw_traffic` (`external|internal|test`) on every event via `?internal=1`, `?test=1`, `localStorage.mw_internal=1`. Renamed from `traffic_type` on 2026-12-16: gtag silently drops the GA4-managed `traffic_type` parameter, so it never reached the wire.
 - Offline queue (max 50 events, 24h TTL) flushed on reconnect.
 - Debug API `window.__mwAnalytics` (state, events, consent controls) and `?ga_debug=1` → DebugView.
 - Analytics disabled in dev/build unless `VITE_GA_ALLOW_DEV=1`; requires a valid-looking `G-…` ID.
@@ -82,18 +82,18 @@ See `GA4_MEASUREMENT_SPEC.md` for events/params/settings, `PRIVACY.md` for the d
 
 | # | Severity | Defect | Impact / fix |
 |---|---|---|---|
-| 1 | **P0** | GA4 stream exists (`G-M68ZW4NXEG`) and the production bundle now bakes it in, but the live deployment is unconfirmed and no real traffic/receipts have been observed. A build without the env var is a silent no-op. | No reports until deployed and verified; set the ID in the Firebase build environment and confirm DebugView. |
-| 2 | **P0** | Production backend/DB/log access is not available; local access and two UI test accounts were supplied and reconciled on 2026-12-13. | Local sign-up dispatch matched backend; stream reconciliation exposed defect 3. Production proof still needs access. |
+| 1 | **P0** | GA4 stream exists (`G-M68ZW4NXEG`) and the live bundle was confirmed on 2026-12-16, but GA4 receipt is still blocked by a `403` for the rotated service-account principal. A build without the env var is a silent no-op. | No reports until API access is restored; re-add the service account and confirm DebugView/BigQuery. |
+| 2 | **P0** | Production backend/DB/log access is not available; the 2026-12-16 live smoke therefore could not inspect a Play row. Anonymous play POSTs returned `401`, so listeners who are not signed in are not recorded. | Local fix (`AllowAny`, token-only attribution) is verified; deploy the Backend and rerun the live harness. |
 | 3 | **FIXED 2026-12-15 (v2)** | Backend recorded a play only on track change/end, so a tab closed at 35s produced a GA qualified stream with no backend row. The first fix recorded at 30s but used media position; v2 credits verified listening and treats repeats as new instances. | Close-tab and switch runs each produced exactly one row with `listened_seconds`; repeats are unit-verified. Production ±2% still needs BigQuery receipt. |
 | 4 | **P1** | Firebase Hosting exposes no per-request/CDN access logs. | “GA sessions vs CDN logs ±10%” is impossible today. Add Cloudflare/proxy or a backend request log; otherwise use API request counts as a lower bound only. |
-| 5 | **P1** | Property-level settings were verified on 2026-12-13: Signals **off**, retention **14 months**, enhanced measurement **off**, 11 dimensions + 4 metrics, 8 key events. Ads personalization and internal-traffic filters still need a UI check. | Reduced risk; UI-only settings remain. |
+| 5 | **P1** | Property-level settings were verified on 2026-12-13: Signals **off**, retention **14 months**, 11 dimensions + 4 metrics, 8 key events. **Enhanced measurement is contradicted:** the 2026-12-16 live run shows an automatic `page_view` with raw URL/empty title and no app params (reproduced with the real ID, not a fake ID). Ads personalization and internal-traffic filters still need a UI check. | Verify and turn off enhanced measurement (page views/history changes); otherwise page views are double-counted. |
 | 6 | **P1** | Consent decision lives only in `localStorage`; no server-side consent receipt. | Weak proof of consent; cannot demonstrate who consented when. Add an append-only consent log. |
 | 7 | **P1** | Decliners/withdrawers produce no data at all and no server-side counter. | Total visits and opt-in rate cannot be measured; GA underestimates traffic. Needs server-side counter (privacy-preserving). |
 | 8 | **P2** | `track_skip` fires on every next/previous, including after >30s or completion. | Skip rate inflated unless filtered by `played_seconds < 30`; define in dashboard. |
 | 9 | **P2** | Offline/background: queue is bounded (50/24h); iOS/Android may suspend JS while audio plays in background. | Under-counted `listen_time`/qualified streams and lost events after long offline sessions. |
 | 10 | **P2** | Not instrumented: `playback_error`, follow/unfollow, email verification, PWA install. | Engagement gaps; listed in spec for a follow-up. |
 | 11 | **P2** | Search terms are free text; only email/phone are redacted. Names/addresses/special-category words can still be sent. | Privacy residual risk; consider hashing terms or dropping them (lawyer decision). |
-| 12 | **P2** | Test traffic separation is query-time only (`traffic_type`); GA4 data filters support internal **IP** filters, not custom parameters. | Test events remain in standard reports unless a filter/audience is applied; use BigQuery or a separate test stream. |
+| 12 | **P2** | Test traffic separation is query-time only (`mw_traffic`); GA4 data filters support internal **IP** filters, not custom parameters. | Test events remain in standard reports unless a filter/audience is applied; use BigQuery or a separate test stream. |
 | 13 | **P3** | Multiple devices/browsers count as different users; no `user_id` (by design). | Cross-device journeys and true unique humans are unknowable. |
 | 14 | **P3** | Ad blockers, ITP/ETP, Safari cookie expiry, in-app browsers stripping referrers. | Under-counting and inflated “direct”; unavoidable, must be stated in reports. |
 | 15 | **P3** | Repo has pre-existing TypeScript errors in `artist.tsx`, `dashboard.tsx`, `verify-email.tsx`; `npm run check` exits 1. | Build still passes (esbuild); not caused by analytics. |
@@ -127,7 +127,7 @@ See `GA4_MEASUREMENT_SPEC.md` for events/params/settings, `PRIVACY.md` for the d
 | Withdrawal | **Pass** — cookies removed, `dispatched` unchanged after navigation |
 | SPA page views | **Pass** — `/` then `/discover` without reload |
 | Search debounce + PII | **Pass** — one event, term redacted |
-| Internal/test tagging | **Pass** — `traffic_type=test` on all events |
+| Internal/test tagging | **Pass (debug state)** — `mw_traffic=test`; the old `traffic_type` never reached the wire and was renamed on 2026-12-16; GA4 dimension registration pending |
 | Production build command | **Pass** (`npm run build`, 3154 modules) |
 | DebugView / reports / BigQuery / backend recon / location / mobile | **UNVERIFIED** — requires access listed above |
 

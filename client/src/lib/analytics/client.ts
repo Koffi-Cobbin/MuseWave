@@ -9,7 +9,9 @@
  *    updates consent mode to denied, removes `_ga*` cookies and drops the queue.
  *  - Events fired while offline are queued in localStorage (bounded, 24h TTL)
  *    and flushed on reconnect.
- *  - Internal/test traffic is tagged with `traffic_type` on every event.
+ *  - Internal/test traffic is tagged with `mw_traffic` on every event. The
+ *    original name `traffic_type` is a GA4-managed internal-traffic parameter
+ *    and gtag silently drops it, so it must never be used as a custom param.
  *
  * GA4 reports are never treated as the source of truth; see docs/analytics.
  */
@@ -286,7 +288,7 @@ export function track(name: string, params: Record<string, unknown> = {}): boole
 
   const traffic = getTrafficType();
   const clean = sanitizeEventParams(params);
-  clean.traffic_type = traffic;
+  clean.mw_traffic = traffic;
   if (isAnalyticsDebugMode()) clean.debug_mode = true;
 
   const event: TrackedEvent = { name: eventName, params: clean, ts: Date.now(), traffic };

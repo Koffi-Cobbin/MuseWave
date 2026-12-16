@@ -1,0 +1,319 @@
+{
+  "generatedAt": "2026-12-16T05:12:38.909Z",
+  "runId": "7dd8be94-103c-46a4-9f11-1f98a41c6265",
+  "baseUrl": "https://muse-wave.web.app",
+  "apiUrl": "https://kofficobbin.pythonanywhere.com",
+  "propertyId": "569410779",
+  "trackId": "18d441bf-d199-4e9f-87cb-d3ebed8c6db3",
+  "trackTitle": "Loliwe",
+  "steps": {
+    "before": {
+      "trackStatus": 200,
+      "playsStatus": 200,
+      "playsCount": 1,
+      "trackPlays": 1
+    },
+    "login": "anonymous (set E2E_EMAIL/E2E_PASSWORD to test attribution)"
+  },
+  "preConsent": {
+    "url": "https://muse-wave.web.app/?test=1&mw_smoke=7dd8be94-103c-46a4-9f11-1f98a41c6265",
+    "googleRequests": [],
+    "gaCookies": [],
+    "state": {
+      "enabled": true,
+      "consent": "unset",
+      "gtagLoaded": false,
+      "traffic": "test",
+      "debug": false,
+      "queued": 0,
+      "dispatched": 0,
+      "events": [
+        {
+          "name": "page_view",
+          "params": {
+            "page_path": "/",
+            "page_title": "MuseWave",
+            "page_location": "https://muse-wave.web.app/",
+            "mw_traffic": "test"
+          },
+          "ts": 1797397962892,
+          "traffic": "test",
+          "blocked": true
+        }
+      ]
+    }
+  },
+  "postConsent": null,
+  "playback": {
+    "qualifiedAfterMs": 31347,
+    "events": [
+      {
+        "name": "page_view",
+        "params": {
+          "page_path": "/",
+          "page_title": "MuseWave",
+          "page_location": "https://muse-wave.web.app/",
+          "mw_traffic": "test"
+        }
+      },
+      {
+        "name": "search",
+        "params": {
+          "search_term": "Loliwe",
+          "surface": "home",
+          "mw_traffic": "test"
+        }
+      },
+      {
+        "name": "track_play",
+        "params": {
+          "track_id": "18d441bf-d199-4e9f-87cb-d3ebed8c6db3",
+          "autoplay": false,
+          "offline": false,
+          "queue_position": 0,
+          "mw_traffic": "test"
+        }
+      },
+      {
+        "name": "track_qualified_stream",
+        "params": {
+          "track_id": "18d441bf-d199-4e9f-87cb-d3ebed8c6db3",
+          "played_seconds": 30,
+          "threshold_seconds": 30,
+          "offline": false,
+          "mw_traffic": "test"
+        }
+      },
+      {
+        "name": "listen_time",
+        "params": {
+          "track_id": "18d441bf-d199-4e9f-87cb-d3ebed8c6db3",
+          "seconds": 34,
+          "reason": "pagehide",
+          "offline": false,
+          "mw_traffic": "test"
+        }
+      }
+    ],
+    "state": {
+      "enabled": true,
+      "consent": "granted",
+      "gtagLoaded": true,
+      "traffic": "test",
+      "debug": false,
+      "queued": 0,
+      "dispatched": 5,
+      "events": [
+        {
+          "name": "page_view",
+          "params": {
+            "page_path": "/",
+            "page_title": "MuseWave",
+            "page_location": "https://muse-wave.web.app/",
+            "mw_traffic": "test"
+          },
+          "ts": 1797397962892,
+          "traffic": "test",
+          "blocked": true
+        },
+        {
+          "name": "page_view",
+          "params": {
+            "page_path": "/",
+            "page_title": "MuseWave",
+            "page_location": "https://muse-wave.web.app/",
+            "mw_traffic": "test"
+          },
+          "ts": 1797397966389,
+          "traffic": "test"
+        },
+        {
+          "name": "search",
+          "params": {
+            "search_term": "Loliwe",
+            "surface": "home",
+            "mw_traffic": "test"
+          },
+          "ts": 1797397967622,
+          "traffic": "test"
+        },
+        {
+          "name": "track_play",
+          "params": {
+            "track_id": "18d441bf-d199-4e9f-87cb-d3ebed8c6db3",
+            "autoplay": false,
+            "offline": false,
+            "queue_position": 0,
+            "mw_traffic": "test"
+          },
+          "ts": 1797397969221,
+          "traffic": "test"
+        },
+        {
+          "name": "track_qualified_stream",
+          "params": {
+            "track_id": "18d441bf-d199-4e9f-87cb-d3ebed8c6db3",
+            "played_seconds": 30,
+            "threshold_seconds": 30,
+            "offline": false,
+            "mw_traffic": "test"
+          },
+          "ts": 1797398000623,
+          "traffic": "test"
+        },
+        {
+          "name": "listen_time",
+          "params": {
+            "track_id": "18d441bf-d199-4e9f-87cb-d3ebed8c6db3",
+            "seconds": 34,
+            "reason": "pagehide",
+            "offline": false,
+            "mw_traffic": "test"
+          },
+          "ts": 1797398003670,
+          "traffic": "test"
+        }
+      ]
+    },
+    "collectHitCount": 7,
+    "collectHits": [
+      {
+        "en": "page_view",
+        "tid": "G-M68ZW4NXEG",
+        "track_id": null,
+        "mw_traffic": null,
+        "played_seconds": null,
+        "threshold_seconds": null,
+        "url": "https://www.google-analytics.com/g/collect?v=2&tid=G-M68ZW4NXEG&gtm=45je6ce1v9327434510za208zd9327434510xf1&_p=1797397966386&gcd=13l3l3l3l1l1&npa=0&dma=0&cid=1561295670.1797397968&frm=0&ngs=1&pscdl=no"
+      },
+      {
+        "en": "page_view",
+        "tid": "G-M68ZW4NXEG",
+        "track_id": null,
+        "mw_traffic": "test",
+        "played_seconds": null,
+        "threshold_seconds": null,
+        "url": "https://www.google-analytics.com/g/collect?v=2&tid=G-M68ZW4NXEG&gtm=45je6ce1v9327434510za200zd9327434510xf1&_p=1797397966386&gcs=G101&gcd=13q3v3q3q5l1&npa=1&dma_cps=-&dma=0&_eu=AAAAAAQ&cid=1561295670."
+      },
+      {
+        "en": "search",
+        "tid": "G-M68ZW4NXEG",
+        "track_id": null,
+        "mw_traffic": "test",
+        "played_seconds": null,
+        "threshold_seconds": null,
+        "url": "https://www.google-analytics.com/g/collect?v=2&tid=G-M68ZW4NXEG&gtm=45je6ce1v9327434510za200zd9327434510xf1&_p=1797397966386&gcs=G101&gcd=13q3v3q3q5l1&npa=1&dma_cps=-&dma=0&_eu=AAAAAAQ&cid=1561295670."
+      },
+      {
+        "en": "track_play",
+        "tid": "G-M68ZW4NXEG",
+        "track_id": "18d441bf-d199-4e9f-87cb-d3ebed8c6db3",
+        "mw_traffic": "test",
+        "played_seconds": null,
+        "threshold_seconds": null,
+        "url": "https://www.google-analytics.com/g/collect?v=2&tid=G-M68ZW4NXEG&gtm=45je6ce1v9327434510za200zd9327434510xf1&_p=1797397966386&gcs=G101&gcd=13q3v3q3q5l1&npa=1&dma_cps=-&dma=0&_eu=AAAAAAQ&cid=1561295670."
+      },
+      {
+        "en": "track_qualified_stream",
+        "tid": "G-M68ZW4NXEG",
+        "track_id": "18d441bf-d199-4e9f-87cb-d3ebed8c6db3",
+        "mw_traffic": "test",
+        "played_seconds": "30",
+        "threshold_seconds": "30",
+        "url": "https://www.google-analytics.com/g/collect?v=2&tid=G-M68ZW4NXEG&gtm=45je6ce1v9327434510za200zd9327434510xf1&_p=1797397966386&gcs=G101&gcd=13q3v3q3q5l1&npa=1&dma_cps=-&dma=0&_eu=AAAAAAQ&cid=1561295670."
+      },
+      {
+        "en": "user_engagement",
+        "tid": "G-M68ZW4NXEG",
+        "track_id": null,
+        "mw_traffic": null,
+        "played_seconds": null,
+        "threshold_seconds": null,
+        "url": "https://www.google-analytics.com/g/collect?v=2&tid=G-M68ZW4NXEG&gtm=45je6ce1v9327434510za200zd9327434510xf1&_p=1797397966386&gcs=G101&gcd=13q3v3q3q5l1&npa=1&dma_cps=-&dma=0&_eu=AAAAAAQ&cid=1561295670."
+      },
+      {
+        "en": "listen_time",
+        "tid": "G-M68ZW4NXEG",
+        "track_id": "18d441bf-d199-4e9f-87cb-d3ebed8c6db3",
+        "mw_traffic": "test",
+        "played_seconds": null,
+        "threshold_seconds": null,
+        "url": "https://www.google-analytics.com/g/collect?v=2&tid=G-M68ZW4NXEG&gtm=45je6ce1v9327434510za200zd9327434510xf1&_p=1797397966386&gcs=G101&gcd=13q3v3q3q5l1&npa=1&dma_cps=-&dma=0&_eu=AAAAAAQ&cid=1561295670."
+      }
+    ],
+    "playRequests": [
+      {
+        "method": "POST",
+        "body": "{\"duration\":30,\"listenedSeconds\":30.25,\"positionSeconds\":30.26,\"playInstance\":1,\"source\":\"manual\",\"completed\":false,\"clientPlayId\":\"0f046b2a-38dd-4333-bce8-406ab7f284b2\"}"
+      },
+      {
+        "method": "POST",
+        "body": "{\"duration\":33,\"listenedSeconds\":33.18,\"positionSeconds\":33.18,\"playInstance\":1,\"source\":\"manual\",\"completed\":false,\"clientPlayId\":\"0f046b2a-38dd-4333-bce8-406ab7f284b2\"}"
+      }
+    ],
+    "playResponses": [
+      {
+        "status": 401,
+        "body": "{\"message\":\"Authentication credentials were not provided.\"}"
+      },
+      {
+        "status": 401,
+        "body": "{\"message\":\"Authentication credentials were not provided.\"}"
+      }
+    ]
+  },
+  "backend": {
+    "trackStatus": 200,
+    "playsStatus": 200,
+    "trackPlays": 1,
+    "trackPlaysDelta": 0,
+    "totalRows": 1,
+    "authMode": "anonymous",
+    "clientPlayId": "0f046b2a-38dd-4333-bce8-406ab7f284b2",
+    "rowsForSession": 0,
+    "latest": null,
+    "playPostStatuses": [
+      401,
+      401
+    ]
+  },
+  "ga4": {
+    "realtime": {
+      "track": {
+        "rows": [],
+        "counts": {}
+      }
+    },
+    "standard": {},
+    "errors": [
+      "realtime track attempt 1: runRealtimeReport 403: {\n  \"error\": {\n    \"code\": 403,\n    \"message\": \"User does not have sufficient permissions for this property. To learn more about Property ID, see https://developers.google.com/analytics/devguides/reporting/data/v1/property-id.\",\n    \"status\": \"PERMISSION_DENIED\"\n  }\n}\n",
+      "realtime all: runRealtimeReport 403: {\n  \"error\": {\n    \"code\": 403,\n    \"message\": \"User does not have sufficient permissions for this property. To learn more about Property ID, see https://developers.google.com/analytics/devguides/reporting/data/v1/property-id.\",\n    \"status\": \"PERMISSION_DENIED\"\n  }\n}\n",
+      "standard track: runReport 403: {\n  \"error\": {\n    \"code\": 403,\n    \"message\": \"User does not have sufficient permissions for this property. To learn more about Property ID, see https://developers.google.com/analytics/devguides/reporting/data/v1/property-id.\",\n    \"status\": \"PERMISSION_DENIED\"\n  }\n}\n"
+    ]
+  },
+  "consoleErrors": [
+    "Failed to load resource: the server responded with a status of 404 ()",
+    "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+    "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+  ],
+  "pageErrors": [],
+  "verdict": {
+    "consentGate": "PASS",
+    "qualifiedHitOnWire": "PASS",
+    "playHitOnWire": "PASS",
+    "pageViewTagCoverage": "FAIL (1/2 page_view hits lack mw_traffic; check enhanced measurement)",
+    "ga4RealtimeReceipt": "BLOCKED (Data API 403)",
+    "oneBackendRowPerInstance": "BLOCKED (401 on every play POST)",
+    "backendTrackPlaysIncrement": "BLOCKED (401)",
+    "qualifiedParity": "BLOCKED (GA4 Data API 403)",
+    "gaRealtimeCounts": {
+      "track_play": 0,
+      "track_qualified_stream": 0
+    },
+    "wireCounts": {
+      "page_view": 2,
+      "track_play": 1,
+      "track_qualified_stream": 1
+    }
+  }
+}

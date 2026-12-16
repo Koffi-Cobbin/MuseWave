@@ -7,6 +7,19 @@ Everything below is labelled **EXECUTED** or **UNVERIFIED**. If it was not run, 
 > **2026-12-13 follow-up (local execution):** Property settings are now verified via the GA4 Admin API (Google Signals off, 14-month retention, enhanced measurement off, 11 custom dimensions + 4 metrics, 8 required key events). Two UI-created accounts were reconciled against the local Django DB. Sign-up dispatch matched backend creation for both; stream reconciliation exposed the 30s backend-recording gap. BigQuery, CDN-log sessions, mobile, and legal items remain unverified. See [`LOCAL_RECONCILIATION_2026-12-13.md`](./LOCAL_RECONCILIATION_2026-12-13.md).
 >
 > **2026-12-15 follow-up (verified play measurement v2):** `Play.client_play_id` + migration `0011`, then `Play.listened_seconds/position_seconds/play_instance/source/completed_at` + migration `0012`; `create_play` upserts by `clientPlayId`, validates listened time, and increments `plays` atomically. `PlayerBar` now arms an instance on `playing`, credits media-clock deltas that agree with wall time, ignores seeks/pauses, and mints a new instance on loop/repeat. Verified locally: close-tab → 1 qualified stream / 1 Play (`listened=36.51`); switch → 2 POSTs (201 then 200) / 1 row (`listened=35.48`); direct API upsert → 1 row (`completed=true`). `npm test` **92 passed** (9 files), `npx tsc --noEmit` only the 7 pre-existing errors, `manage.py check` clean, migrations `0012` applied. Repeats are unit-verified. GA4/BigQuery receipt is still unverified.
+>
+> **2026-12-16 live production smoke (EXECUTED on `https://muse-wave.web.app`, bundle `index-DROSpRlc.js`):** raw evidence in [`reconciliation-live-2026-12-16.json`](../../reconciliation-live-2026-12-16.json), final run `7dd8be94-103c-46a4-9f11-1f98a41c6265`.
+>
+> | Check | Live result | Evidence |
+> |---|---|---|
+> | Consent gate | **PASS** | Before Accept: 0 Google requests, 0 `_ga` cookies, `gtagLoaded=false`, consent `unset`. After Accept: 7 `/g/collect` hits. |
+> | Play events on the wire | **PASS** | 1 `track_play`, 1 `track_qualified_stream` at 31.3s; `tid=G-M68ZW4NXEG`; `ep.track_id`, `epn.played_seconds`, `epn.threshold_seconds` present; no email/PII in the hits. |
+> | Test/internal tag on the wire | **PARTIAL** | After the `mw_traffic` rename and redeploy, app events carry `ep.mw_traffic=test`. GA4's automatic enhanced-measurement `page_view` has no app params, so the tag is absent there. The custom dimension still needs registration. |
+> | Duplicate / unattributed `page_view` | **FAIL (property setting)** | Two `page_view` hits: one automatic hit with raw `?test=1` URL, empty title, no `mw_traffic`; one app hit with normalized URL/title + `mw_traffic`. Reproduced on a local page using the real measurement ID but **not** with a fake ID, so the production stream's enhanced measurement is on despite the earlier audit. |
+> | Backend Play row for an anonymous listener | **BLOCKED (401)** | Both play POSTs returned `401 {"message":"Authentication credentials were not provided."}`; `rowsForSession=0`; `Track.plays` delta 0. Local fix (`AllowAny` + token-only attribution) verified but not deployed. |
+> | GA4 receipt (±2% / event loss) | **UNVERIFIED** | GA4 Data API returned `403 PERMISSION_DENIED` for the service account; Admin API also 403. BigQuery not used (billing disabled). |
+>
+> The earlier "PASS" labels for `traffic_type` in this report were based on the **client debug state**, not the wire. They are superseded by the 2026-12-16 finding. The app-side fix (`mw_traffic`) is deployed; GA4 dimension registration and the enhanced-measurement setting still need owner access.
 
 ## 1. Baseline audit (EXECUTED)
 
@@ -37,12 +50,12 @@ npx playwright test e2e/analytics.spec.ts --reporter=list
 |---|---|---|
 | 1 | Sends nothing before consent (zero Google requests, zero `_ga` cookies, state `unset`, gtag not loaded) | PASS |
 | 2 | Declining keeps everything blocked, even after reload | PASS |
-| 3 | Accepting loads gtag, re-sends landing `page_view`, `traffic_type=external` | PASS |
+| 3 | Accepting loads gtag, re-sends landing `page_view`, `mw_traffic=external` | PASS |
 | 4 | Withdrawing removes cookies and stops collection (`dispatched` unchanged on SPA navigation) | PASS |
 | 5 | SPA navigation emits one `page_view` per route without reload (`/` → `/discover`) | PASS |
 | 6 | Search fires once, debounced, `surface=home`, term intact | PASS |
 | 7 | E-mail pasted into search is redacted (`[redacted-email]`) | PASS |
-| 8 | Internal/test traffic tagged on every event (`traffic_type=test`) | PASS |
+| 8 | Internal/test traffic tagged on every event (`mw_traffic=test`) | PASS |
 | 9 | No name/email/token/gender/age/interest keys in sent payloads | PASS |
 | 10 | Offline events queued and flushed on reconnect | PASS |
 | 11 | Ad blocker killing gtag does not crash the app (accepted data loss) | PASS |
@@ -55,7 +68,7 @@ Real-property run:
 ```powershell
 $env:E2E_GA_ID='G-M68ZW4NXEG'; npx playwright test e2e/analytics.spec.ts -g "real property" --reporter=list
 ```
-Observed: `1 passed`; `google-analytics.com/g/collect` hit with `en=page_view` and `tid=G-M68ZW4NXEG`; `_ga` and `_ga_M68ZW4NXEG` cookies set; client state `traffic=test`. Event bodies are sent via `sendBeacon` (not visible as URL params), so custom-parameter visibility in GA4 still requires DebugView/BigQuery.
+Observed: `1 passed`; `google-analytics.com/g/collect` hit with `en=page_view` and `tid=G-M68ZW4NXEG`; `_ga` and `_ga_M68ZW4NXEG` cookies set; client state `traffic=test`. The live run (2026-12-16) confirmed custom parameters are serialized on the collect URL as `ep.*`/`epn.*`; an earlier note that they were only in `sendBeacon` bodies was wrong.
 
 ### Build / types (EXECUTED)
 - `npm run build` → PASS (3154 client modules; server bundle produced).
@@ -96,7 +109,7 @@ This is stronger than Consent Mode “denied”: before opt-in the script is not
 | Sign-up | `sign_up` after create+auto-login | **UNVERIFIED** (no test account) |
 | Ad blockers | Playwright: abort gtag requests; app still works, events stay in dataLayer, GA loses them | **PASS (graceful degradation)**; data loss expected |
 | Consent states (unset/granted/denied/withdrawn) | Tests 1–4 | **PASS (desktop Chromium)** |
-| Test/internal separation | `traffic_type` on every event; query-time filter | **PASS (tagging)**; report filtering unverified |
+| Test/internal separation | `mw_traffic` on every event; query-time filter | **PASS (debug state)**; the original `traffic_type` never reached the wire and was renamed on 2026-12-16; GA4 registration/filtering unverified |
 | PII exclusion | Unit + Playwright payload assertions | **PASS for tested paths**; residual free-text risk flagged |
 
 ## 5. UNVERIFIED items and exactly what is needed
@@ -105,7 +118,9 @@ This is stronger than Consent Mode “denied”: before opt-in the script is not
 |---|---|---|
 | Real GA4 receipt, DebugView, reports | Network receipt is verified with `G-M68ZW4NXEG`; DebugView/reports and the deployed site are not | GA4 Admin access + deployed build |
 | Google signals OFF, retention 14 months, enhanced measurement OFF | Property-level settings, not code | GA4 Admin access + screenshots/API check |
-| Custom definitions visible | Must be registered in the property | Admin access |
+| Custom definitions visible | Must be registered in the property | Admin access; the 11 registered dimensions still include the obsolete `traffic_type` — register `mw_traffic` and archive the old one |
+| Production anonymous Play writes | Live test: both anonymous play POSTs returned `401`; no `Play` row, no `Track.plays` increment | Deploy the local `create_play` fix (`AllowAny`, token-only attribution); then rerun the live harness |
+| GA4 Data/Admin API access | Rotated service-account key now returns `403 PERMISSION_DENIED` on both Admin and Data API | Re-add `musewave@musewave-517603.iam.gserviceaccount.com` to property `569410779`; enable `analyticsdata.googleapis.com` |
 | BigQuery export and rows | No BigQuery/GCP access | Enable export, service account (BigQuery Data Viewer) |
 | BigQuery 14-month retention | A 60-day maximum means the project is in **BigQuery Sandbox** (no billing); Sandbox forces all tables to expire at 60 days | Enable billing, set dataset default table expiration to 425 days, then update every existing `events_*` table (see `GA4_MEASUREMENT_SPEC.md`) |
 | Sign-up reconciliation | No test accounts, no backend DB | 2 test accounts + Django admin/DB export |
@@ -121,7 +136,7 @@ This is stronger than Consent Mode “denied”: before opt-in the script is not
 
 ### 6.1 Sign-ups (test accounts)
 
-1. Deploy with the real GA ID; create 2 fresh accounts through the UI with `?test=1` (so `traffic_type=test`).
+1. Deploy with the real GA ID; create 2 fresh accounts through the UI with `?test=1` (so `mw_traffic=test`).
 2. Record the creation timestamps from Django admin (`User.date_joined`).
 3. In BigQuery:
 ```sql
@@ -132,7 +147,7 @@ SELECT
 FROM `PROJECT.analytics_XXXXXXX.events_*`
 WHERE _TABLE_SUFFIX BETWEEN '20261212' AND '20261213'
   AND event_name = 'sign_up'
-  AND (SELECT value.string_value FROM UNNEST(event_params) WHERE key = 'traffic_type') = 'test'
+  AND (SELECT value.string_value FROM UNNEST(event_params) WHERE key = 'mw_traffic') = 'test'
 GROUP BY day
 ORDER BY day;
 ```
@@ -156,7 +171,7 @@ SELECT
 FROM `PROJECT.analytics_XXXXXXX.events_*`
 WHERE _TABLE_SUFFIX BETWEEN '20261212' AND '20261213'
   AND event_name = 'track_qualified_stream'
-  AND (SELECT value.string_value FROM UNNEST(event_params) WHERE key = 'traffic_type') = 'test'
+  AND (SELECT value.string_value FROM UNNEST(event_params) WHERE key = 'mw_traffic') = 'test'
 GROUP BY track_id
 ORDER BY qualified_streams DESC;
 ```
@@ -198,10 +213,10 @@ WHERE _TABLE_SUFFIX = '20261212';
 
 Events missing the traffic tag (should be zero):
 ```sql
-SELECT COUNT(*) AS missing_traffic_type
+SELECT COUNT(*) AS missing_mw_traffic
 FROM `PROJECT.analytics_XXXXXXX.events_*`
 WHERE _TABLE_SUFFIX BETWEEN '20261212' AND '20261213'
-  AND NOT EXISTS (SELECT 1 FROM UNNEST(event_params) p WHERE p.key = 'traffic_type');
+  AND NOT EXISTS (SELECT 1 FROM UNNEST(event_params) p WHERE p.key = 'mw_traffic');
 ```
 Duplicate `track_play` for the same user/track within 5s:
 ```sql

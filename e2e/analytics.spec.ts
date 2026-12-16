@@ -89,7 +89,7 @@ test.describe("consent gating", () => {
 
     const pageView = (await debugEvents(page)).find((event) => event.name === "page_view" && !event.blocked);
     expect(pageView?.params.page_path).toBe("/");
-    expect(pageView?.params.traffic_type).toBe("external");
+    expect(pageView?.params.mw_traffic).toBe("external");
 
     // GA's own cookie behaviour only proves out against a real property; the
     // suite sets a fake ID by default so this check is opt-in.
@@ -175,11 +175,11 @@ test.describe("events and PII", () => {
     await page.getByTestId("button-consent-accept").click();
 
     await expect
-      .poll(async () => (await debugEvents(page))[0]?.params.traffic_type)
+      .poll(async () => (await debugEvents(page))[0]?.params.mw_traffic)
       .toBe("test");
 
     const events = await debugEvents(page);
-    expect(events.filter((e) => !e.blocked).every((e) => e.params.traffic_type === "test")).toBe(true);
+    expect(events.filter((e) => !e.blocked).every((e) => e.params.mw_traffic === "test")).toBe(true);
   });
 
   test("no name/email/token keys are ever sent", async ({ page }) => {
