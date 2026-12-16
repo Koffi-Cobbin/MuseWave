@@ -297,17 +297,19 @@ Also note:
 | 14-month GA4 retention | **PASS** | Admin API `FOURTEEN_MONTHS` |
 | Enhanced measurement off | **CONTRADICTED 2026-12-16** — the live wire shows an automatic `page_view`; the Admin API re-check is blocked by 403 |
 | 8 key events | **PASS** | Admin API; `purchase` default remains non-deletable |
-| 11 dimensions + 4 metrics | **PASS** | Admin API |
+| 11 dimensions + 4 metrics | **PARTIAL** | Admin API shows the old set, which still includes the obsolete `traffic_type`; register `mw_traffic` and archive it |
 | Sign-ups: GA = backend | **CONDITIONAL** | 2/2 client/network + backend `201/200`; GA4 receipt unverified |
-| Qualified streams vs backend `Play` ±2% | **PASS locally (v2) / not yet measured in GA4** | Close-tab 1/1 and switch 1/1, each with verified `listened_seconds` (see §0). Pre-fix A: 1/0 exposed the gap. GA4/BigQuery receipt still unverified |
-| Event loss ≤1% | **UNVERIFIED** | No BigQuery export; Data API returned zero rows |
-| 100% parameter visibility in GA4/BQ | **UNVERIFIED** | Client payloads verified; GA4/BQ receipt not |
+| Qualified streams vs backend `Play` ±2% | **PASS locally (v2) / BLOCKED live** | Close-tab 1/1 and switch 1/1 locally with verified `listened_seconds`. Live production: 1 GA qualified stream / **0 backend rows** because anonymous POSTs return 401. GA4 receipt also blocked by 403 |
+| Event loss ≤1% | **UNVERIFIED** | No BigQuery export; live Data API returned 403 |
+| 100% parameter visibility in GA4/BQ | **PARTIAL/FAIL** | Client payloads have `mw_traffic`; the automatic enhanced-measurement `page_view` has no app params, and `mw_traffic` is not registered yet |
+| Anonymous Play writes | **BLOCKED** | Live POST 401; fix committed as `f7bf920`, not deployed |
+| GA4 Data/Admin API access | **BLOCKED** | Rotated service-account principal returns 403 on both APIs |
 | Sessions vs CDN ±10% | **UNVERIFIED** | No production/CDN access logs |
 | BigQuery 14-month retention | **BLOCKED** | Billing disabled; no link; location undecided |
 | Mobile script | **UNVERIFIED** | No staging URL or iOS/Android devices |
 | Legal/privacy sign-off | **NO-GO** | Consent receipts, deletion, children, transfers, DPIA open |
 
-**Overall: NO-GO for strict GA4 readiness.** The client/property configuration is largely ready and the backend 30s gap is fixed locally, but BigQuery receipt, sessions-vs-CDN, mobile, and legal sign-off are still open. GA4 event receipt and parameter visibility remain unverified.
+**Overall: NO-GO for strict GA4 readiness.** The live smoke test passed consent gating and GA4 wire emission (including `mw_traffic` after the redeploy), but production proof is blocked by anonymous Play writes returning 401, GA4 Data/Admin API 403 for the rotated service account, an automatic enhanced-measurement `page_view`, and the missing `mw_traffic` dimension registration. BigQuery receipt, sessions-vs-CDN, mobile, and legal sign-off remain open.
 
 ---
 
