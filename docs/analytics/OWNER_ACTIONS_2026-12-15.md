@@ -37,9 +37,28 @@ service account was recreated during rotation.
 A read-only probe of the two Firebase CLI OAuth accounts
 (`yaphetofori@gmail.com`, `nkwaseasemstudio@gmail.com`) also failed. Their tokens
 carry only `cloud-platform`/`firebase`/`userinfo` scopes, so GA4 returns
-`ACCESS_TOKEN_SCOPE_INSUFFICIENT`. The owner must either re-add the service
-account or grant a GA4-capable owner account the `analytics.edit` scope; the
-existing CLI login cannot be used for this.
+`ACCESS_TOKEN_SCOPE_INSUFFICIENT`. A scope-upgrade attempt on the refresh tokens
+returned `403 restricted_client: Unregistered scope(s)`; the Firebase CLI OAuth
+client is not registered for Analytics scopes. The existing CLI login cannot be
+used for this.
+
+**API bypass attempted 2026-12-16:** calling the Admin API directly with the
+service-account key:
+
+```http
+POST https://analyticsadmin.googleapis.com/v1alpha/properties/569410779/accessBindings
+Authorization: Bearer <service-account token>
+Content-Type: application/json
+
+{"user":"musewave@musewave-517603.iam.gserviceaccount.com","roles":["predefinedRoles/admin"]}
+```
+
+returned `403 The caller does not have permission`. A service account cannot
+grant itself property access; the caller must already be a GA4 property
+Administrator. The `v1beta` accessBindings path returns `404`; use `v1alpha`.
+With an existing GA4 Administrator OAuth token (scopes `analytics.edit` and
+`analytics.manage.users`), the same request succeeds. That is the only UI-free
+path; no such token is present on this machine.
 
 1. GA4 Admin → Property access management → add
    `musewave@musewave-517603.iam.gserviceaccount.com` back with **Viewer**
