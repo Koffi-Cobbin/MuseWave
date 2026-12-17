@@ -4,11 +4,15 @@ Everything the engineering side can do locally is done. The items below need an
 account, a billing decision, production access, or a legal decision that the
 repo does not contain. Each row says exactly what to do and what to send back.
 
-**Current verdict:** NO-GO for strict GA4 readiness. Client instrumentation,
-property settings, and the verified-listening stream fix (v2) are verified
-locally; GA4 receipt, visits-vs-CDN, mobile, BigQuery, and legal are not.
+**Current verdict (2026-12-17):** NO-GO for *strict* GA4 readiness only because the remaining owner-dependent items are open: ±2% over a ≥50-stream production cohort, visits vs CDN/server logs, mobile devices, BigQuery export/billing, and legal/privacy sign-off. The earlier P0 blockers that engineering could close are resolved — see the 2026-12-17 update below.
 
-> **2026-12-16 live update:** the production smoke test ran on
+> **2026-12-17 update — resolved P0s and remaining owner actions:**
+> - **Resolved:** #1 GA4 API access (`predefinedRoles/admin` works; Admin audit `errors=[]`, Data API `200`); #7 property settings (Signals off, 14 months, enhanced measurement off, 11 custom dimensions + 4 metrics active); #10 backend Play persistence deployed; #11 `mw_traffic` registered and `traffic_type` archived.
+> - **GTM live:** new container `GTM-T3DZB93N` Version 2 published 2026-12-17 09:22 UTC (`send_page_view=false`, 2 tags, 1 trigger, 21 Data Layer variables, auto-events and user-provided data off); site bundle `index-CfCijrXT.js` loads it only after consent.
+> - **Live proof:** run `f750f01d-04a8-4620-b065-03f5c13c24ad` (`reconciliation-live-2026-12-17.json`): 0 Google requests/cookies pre-consent; 6 collect hits after Accept; Realtime delta `track_play +1`, `track_qualified_stream +1`; backend 1 `Play` row for same `clientPlayId`, `Track.plays 9 (+1)`, `201` then `200`, `listened_seconds=33.06`.
+> - **Still needs an owner / access:** #2 user-data-collection acknowledgement; #3 BigQuery billing + location + link; #4 ≥50-stream production cohort (1:1 live proof already PASS); #5 production/CDN logs; #6 mobile staging URL + devices; #8 legal/privacy decisions; rate limiting on the public anonymous play endpoint. #9 and #10 are done.
+>
+> **2026-12-16 live update (historical):** the production smoke test ran on
 > `https://muse-wave.web.app`. Consent gating, GA4 wire emission, and anonymous
 > Play persistence passed: 1 `track_play`, 1 `track_qualified_stream` at 31.3s,
 > then Play POSTs `201`/`200`, one row with `user_id=null`,

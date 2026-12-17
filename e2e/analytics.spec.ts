@@ -69,14 +69,14 @@ test.describe("consent gating", () => {
     expect(state?.gtagLoaded).toBe(false);
   });
 
-  test("accepting loads gtag, sets cookies and sends pageload page_view", async ({ page }) => {
+  test("accepting loads GTM, sets cookies and sends pageload page_view", async ({ page }) => {
     const requests = collectRequests(page);
     await page.goto("/", { waitUntil: "domcontentloaded" });
     await page.getByTestId("button-consent-accept").click();
 
     await expect
-      .poll(() => requests.some((url) => url.includes("googletagmanager.com/gtag/js")), {
-        message: "gtag.js should be requested after consent",
+      .poll(() => requests.some((url) => url.includes("googletagmanager.com/gtm.js")), {
+        message: "GTM container script should be requested after consent",
       })
       .toBe(true);
 
@@ -92,8 +92,8 @@ test.describe("consent gating", () => {
     expect(pageView?.params.mw_traffic).toBe("external");
 
     // GA's own cookie behaviour only proves out against a real property; the
-    // suite sets a fake ID by default so this check is opt-in.
-    if (process.env.E2E_GA_ID) {
+    // suite sets fake IDs by default so this check is opt-in.
+    if (process.env.E2E_GA_ID && process.env.E2E_GTM_ID) {
       await expect
         .poll(async () => gaCookies(page), { message: "_ga cookie should exist after consent" })
         .not.toHaveLength(0);
@@ -261,9 +261,13 @@ test.describe("resilience", () => {
 test.describe("real property smoke", () => {
   test("real GA4 property receives test-tagged hits", async ({ page }) => {
     const realId = process.env.E2E_GA_ID;
+    const realContainerId = process.env.E2E_GTM_ID;
     test.skip(
-      !realId || !/^G-[A-Z0-9]+$/i.test(realId),
-      "Set E2E_GA_ID to a real GA4 measurement ID to run this check.",
+      !realId ||
+        !/^G-[A-Z0-9]+$/i.test(realId) ||
+        !realContainerId ||
+        !/^GTM-[A-Z0-9]+$/i.test(realContainerId),
+      "Set E2E_GA_ID and E2E_GTM_ID to real GA4/GTM IDs to run this check.",
     );
 
     const hits: string[] = [];

@@ -2,6 +2,8 @@
 
 **Status:** executed locally and live; **NO-GO for strict GA4 readiness** until GA4 receipt/access, BigQuery, sessions-vs-CDN, mobile, and legal review are resolved. The 30s backend-recording gap was **fixed on 2026-12-15**, the play measurement was upgraded to verified listening time (v2) the same day, and the anonymous-play fix was **deployed and verified live on 2026-12-16** — see the addenda below.
 
+> **2026-12-17 supersession note:** the GA4 `403`, unregistered `mw_traffic`, automatic `page_view`, and GA4 receipt blockers recorded in this historical file are **resolved**. New GTM container `GTM-T3DZB93N` Version 2 is live, the service account has `predefinedRoles/admin`, Admin/Data API return `200`, and live run `f750f01d-04a8-4620-b065-03f5c13c24ad` proved 1:1 GA4 Realtime ↔ backend parity (`reconciliation-live-2026-12-17.json`). See [`VERIFICATION_REPORT.md`](./VERIFICATION_REPORT.md), [`README.md`](./README.md), and [`GA4_MEASUREMENT_SPEC.md`](./GA4_MEASUREMENT_SPEC.md) for the current state. Remaining unverified: ≥50-stream cohort, visits vs CDN/server logs, mobile, BigQuery, legal.
+
 This report records only what was actually run. Anything not evidenced by a raw source (network request, backend DB row, Admin API response) is labelled **UNVERIFIED**.
 
 ---

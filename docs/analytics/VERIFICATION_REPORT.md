@@ -1,6 +1,6 @@
 # Verification report — GA4 on MuseWave
 
-Run date: **2026-12-13**, updated **2026-12-16** · Environment: Windows, Node, Chromium (Playwright full build). The default suite uses a **fake** measurement ID `G-TEST000001`; the real-property smoke test runs only when `E2E_GA_ID` is set. A local **production build** and the deployed Firebase build were both verified with the real stream `G-M68ZW4NXEG`.
+Run date: **2026-12-13**, updated **2026-12-17** · Environment: Windows, Node, Chromium (Playwright full build). The default suite uses **fake** IDs `G-TEST000001` / `GTM-TEST0001`; the real-property smoke test runs only when `E2E_GA_ID` and `E2E_GTM_ID` are set. A local **production build** and the deployed Firebase build were both verified with the real stream `G-M68ZW4NXEG` and container `GTM-T3DZB93N`.
 
 Everything below is labelled **EXECUTED** or **UNVERIFIED**. If it was not run, it is not a pass.
 
@@ -20,6 +20,20 @@ Everything below is labelled **EXECUTED** or **UNVERIFIED**. If it was not run, 
 > | GA4 receipt (±2% / event loss) | **UNVERIFIED** | GA4 Data API returned `403 PERMISSION_DENIED` for the service account; Admin API also 403. Both Firebase CLI OAuth accounts were also probed: their tokens lack Analytics scopes and return `ACCESS_TOKEN_SCOPE_INSUFFICIENT`. BigQuery not used (billing disabled). |
 >
 > The earlier "PASS" labels for `traffic_type` in this report were based on the **client debug state**, not the wire. They are superseded by the 2026-12-16 finding. The app-side fix (`mw_traffic`) is deployed; GA4 dimension registration and the enhanced-measurement setting still need owner access. The earlier backend `401`/not-deployed verdict is superseded by the live `201`/one-row PASS above.
+>
+> **2026-12-17 live follow-up (GTM container published + GA4 receipt verified):** the new GTM container **`GTM-T3DZB93N`** (account `6438516584`, container `328216882`) was imported into Default Workspace and **Version 2 published** at 2026-12-17 09:22 UTC: 2 Google tags (`GA4 - MuseWave config`, `GA4 - MuseWave events`), 1 custom-event trigger (`CE - MuseWave analytics events`), 21 Data Layer variables, 2 settings (`Manage automatic event detection` and `Allow user-provided data capabilities`, both disabled). The config tag uses `G-M68ZW4NXEG` with `send_page_view=false`; both tags require `analytics_storage`; the event tag sends `{{Event}}` with 21 mapped parameters. The frontend bundle **`index-CfCijrXT.js`** loads `gtm.js?id=GTM-T3DZB93N` only after Accept and pushes plain `dataLayer` events. Raw evidence: [`reconciliation-live-2026-12-17.json`](../../reconciliation-live-2026-12-17.json), run **`f750f01d-04a8-4620-b065-03f5c13c24ad`**.
+>
+> | Check | 2026-12-17 live result | Evidence |
+> |---|---|---|
+> | Consent gate | **PASS** | 0 Google requests, 0 `_ga` cookies, `gtagLoaded=false`, consent `unset` before Accept; after Accept 6 `/g/collect` hits. |
+> | Events on the wire | **PASS** | `page_view`, `search` (`search_term=Loliwe`, `surface=home`), `track_play` (`track_id`, `autoplay=false`, `offline=false`, `queue_position=0`), `track_qualified_stream` (`played_seconds=30`, `threshold_seconds=30`), `listen_time` (`seconds=34`, `reason=pagehide`), all with `mw_traffic=test` and `tid=G-M68ZW4NXEG`. |
+> | Single tagged `page_view` | **PASS** | One `page_view` hit with `ep.mw_traffic=test`; no automatic untagged page_view (config tag `send_page_view=false`, GTM auto-events off). |
+> | GA4 Realtime receipt | **PASS** | Before/after delta: `track_play` +1, `track_qualified_stream` +1; Realtime also listed `page_view`, `search`, `listen_time`, `user_engagement` from the run. |
+> | Backend parity | **PASS (1:1)** | One `Play` row for `clientPlayId=5e4a6f55-ef91-4778-a2cb-1820fc492d1d`; POSTs `201` then `200`; `user_id=null`; `listened_seconds=33.06`; `play_instance=1`; `Track.plays` 9 (`+1`). Earlier live runs also incremented `Track.plays` by 1 each. |
+> | Property settings (fresh Admin API audit) | **PASS** | `errors=[]`; Signals off; 14-month retention; enhanced measurement off; 11 custom dimensions + 4 custom metrics active (`mw_traffic` included, `traffic_type` archived); `purchase` is a non-deletable GA4 default key event but no payment/ecommerce tracking is sent. |
+> | Automated checks re-run | **PASS** | `npm test`: 92 passed (9 files); `npm run e2e:analytics`: 11 passed, 2 skipped; `npm run build`: passed (3155 client modules); `npm run check`: only the 7 pre-existing errors in `artist.tsx`/`dashboard.tsx`/`verify-email.tsx`. |
+>
+> **Bot-filter note:** GA4 drops the default Playwright `HeadlessChrome/...` user agent from Realtime/reports. The live harness now uses a normal desktop Chrome user agent in the browser context; the application code and consent behavior are unchanged. Standard Data API reports were also checked: populated `mw_traffic`, `track_id`, `reason`, `played_seconds`, `threshold_seconds` and `seconds` are visible for earlier external events; the latest `mw_traffic=test` events are verified on the wire + Realtime, while standard report processing for them is still delayed (normal GA4 latency).
 
 ## 1. Baseline audit (EXECUTED)
 
@@ -48,9 +62,9 @@ npx playwright test e2e/analytics.spec.ts --reporter=list
 ```
 | # | Test | Result |
 |---|---|---|
-| 1 | Sends nothing before consent (zero Google requests, zero `_ga` cookies, state `unset`, gtag not loaded) | PASS |
+| 1 | Sends nothing before consent (zero Google requests, zero `_ga` cookies, state `unset`, GTM not loaded) | PASS |
 | 2 | Declining keeps everything blocked, even after reload | PASS |
-| 3 | Accepting loads gtag, re-sends landing `page_view`, `mw_traffic=external` | PASS |
+| 3 | Accepting loads GTM, re-sends landing `page_view`, `mw_traffic=external` | PASS |
 | 4 | Withdrawing removes cookies and stops collection (`dispatched` unchanged on SPA navigation) | PASS |
 | 5 | SPA navigation emits one `page_view` per route without reload (`/` → `/discover`) | PASS |
 | 6 | Search fires once, debounced, `surface=home`, term intact | PASS |
@@ -58,9 +72,9 @@ npx playwright test e2e/analytics.spec.ts --reporter=list
 | 8 | Internal/test traffic tagged on every event (`mw_traffic=test`) | PASS |
 | 9 | No name/email/token/gender/age/interest keys in sent payloads | PASS |
 | 10 | Offline events queued and flushed on reconnect | PASS |
-| 11 | Ad blocker killing gtag does not crash the app (accepted data loss) | PASS |
-| 12 | Real GA4 property receives a test-tagged hit | SKIPPED by default; **PASS** with `E2E_GA_ID=G-M68ZW4NXEG` |
-| 13 | Playback play/skip/qualified events | **SKIPPED** — requires `E2E_TRACK_URL` (public track page) |
+| 11 | Ad blocker killing GTM requests does not crash the app (accepted data loss) | PASS |
+| 12 | Real GA4 property receives a test-tagged hit | SKIPPED by default; **PASS** with `E2E_GA_ID=G-M68ZW4NXEG` + `E2E_GTM_ID=GTM-T3DZB93N` (live run 2026-12-17 is the authoritative receipt) |
+| 13 | Playback play/skip/qualified events | **SKIPPED** — requires `E2E_TRACK_URL` (covered live by `script/reconcile-live.mjs`) |
 
 **Important:** the default suite uses a fake GA ID, so it proves the **client contract** (script injection, payload shape, consent gating), **not** receipt by a GA4 property. That receipt is covered by test 12 (real ID) and by the production-build check below.
 
@@ -70,16 +84,16 @@ $env:E2E_GA_ID='G-M68ZW4NXEG'; npx playwright test e2e/analytics.spec.ts -g "rea
 ```
 Observed: `1 passed`; `google-analytics.com/g/collect` hit with `en=page_view` and `tid=G-M68ZW4NXEG`; `_ga` and `_ga_M68ZW4NXEG` cookies set; client state `traffic=test`. The live run (2026-12-16) confirmed custom parameters are serialized on the collect URL as `ep.*`/`epn.*`; an earlier note that they were only in `sendBeacon` bodies was wrong.
 
-### Build / types (EXECUTED)
-- `npm run build` → PASS (3154 client modules; server bundle produced).
-- `npx tsc --noEmit` → fails only on **pre-existing** errors: `artist.tsx` (2), `dashboard.tsx` (3, missing `SortKey`), `verify-email.tsx` (2). No errors in analytics files.
+### Build / types (EXECUTED — re-run 2026-12-17)
+- `npm run build` → PASS (3155 client modules; server bundle produced; deployed hash `index-CfCijrXT.js`).
+- `npm run check` / `npx tsc --noEmit` → fails only on **pre-existing** errors: `artist.tsx` (2), `dashboard.tsx` (3, missing `SortKey`), `verify-email.tsx` (2). No errors in analytics files.
 - **Fix found during final verification:** the Vite root is `client/`, so Vite was ignoring the repository-root `.env`. `vite.config.ts` now sets `envDir` to the repository root; without it a production build contained **no** measurement ID and analytics was a silent no-op.
 
-### Production bundle (EXECUTED)
-Built with `.env` containing `VITE_GA_MEASUREMENT_ID=G-M68ZW4NXEG` (debug/dev flags removed), served locally, and driven with Playwright on `/?test=1`:
-- bundle contains `G-M68ZW4NXEG`; runtime state `enabled=true`, `debug=false`;
+### Production bundle (EXECUTED — updated 2026-12-17)
+Built with `.env` containing `VITE_GA_MEASUREMENT_ID=G-M68ZW4NXEG` and `VITE_GTM_CONTAINER_ID=GTM-T3DZB93N` (debug/dev flags removed), deployed to Firebase Hosting, and driven live on `/?test=1`:
+- bundle `index-CfCijrXT.js` contains both IDs and `googletagmanager.com/gtm.js`; runtime state `enabled=true`, `debug=false`;
 - before consent: `gtagLoaded=false`, zero Google requests, zero cookies;
-- after Accept: `gtag/js` requested, `/g/collect` POST observed with `tid=G-M68ZW4NXEG`, `_ga` + `_ga_M68ZW4NXEG` cookies set.
+- after Accept: `gtm.js?id=GTM-T3DZB93N` requested, `/g/collect` hits observed with `tid=G-M68ZW4NXEG`, `_ga` + `_ga_M68ZW4NXEG` cookies set, and all five required app events reached GA4 Realtime.
 
 Unit tests use `.env.test` (fake ID + `VITE_GA_ALLOW_DEV=1`) so they no longer depend on the developer's real `.env`.
 
@@ -89,7 +103,7 @@ Unit tests use `.env.test` (fake ID + `VITE_GA_ALLOW_DEV=1`) so they no longer d
 |---|---|---|---|
 | First load, no decision (1.5s wait) | 0 | 0 | `unset`, `gtagLoaded=false` |
 | After “No thanks” + reload | 0 | 0 | `denied`, `gtagLoaded=false` |
-| After “Allow analytics” | `googletagmanager.com/gtag/js` requested; `/g/collect` POST observed | `_ga`, `_ga_M68ZW4NXEG` set (real ID) | `granted`, landing `page_view` sent |
+| After “Allow analytics” | `googletagmanager.com/gtm.js?id=GTM-T3DZB93N` requested; `/g/collect` hits observed | `_ga`, `_ga_M68ZW4NXEG` set (real ID) | `granted`, landing `page_view` sent through GA4 Event tag |
 | After withdrawal (`/privacy`) | no new hits | 0 | `denied`, kill switch set, `dispatched` unchanged; script remains loaded but disabled |
 
 This is stronger than Consent Mode “denied”: before opt-in the script is not injected at all.
@@ -109,22 +123,22 @@ This is stronger than Consent Mode “denied”: before opt-in the script is not
 | Sign-up | `sign_up` after create+auto-login | **UNVERIFIED** (no test account) |
 | Ad blockers | Playwright: abort gtag requests; app still works, events stay in dataLayer, GA loses them | **PASS (graceful degradation)**; data loss expected |
 | Consent states (unset/granted/denied/withdrawn) | Tests 1–4 | **PASS (desktop Chromium)** |
-| Test/internal separation | `mw_traffic` on every event; query-time filter | **PASS (debug state)**; the original `traffic_type` never reached the wire and was renamed on 2026-12-16; GA4 registration/filtering unverified |
+| Test/internal separation | `mw_traffic` on every app event; query-time filter | **PASS (wire + GA4 custom dimension)**; `mw_traffic` registered, `traffic_type` archived; live run had no untagged page_view |
 | PII exclusion | Unit + Playwright payload assertions | **PASS for tested paths**; residual free-text risk flagged |
 
 ## 5. UNVERIFIED items and exactly what is needed
 
 | Item | Why it is unverified | Access/action needed |
 |---|---|---|
-| Real GA4 receipt, DebugView, reports | Client dispatch is verified with `G-M68ZW4NXEG` on the deployed site; GA4 Data API receipt/DebugView/reports are blocked by 403 | Restore GA4 Data/Admin API access |
-| Google signals OFF, retention 14 months, enhanced measurement OFF | Signals/retention were verified on 2026-12-13; **enhanced measurement is contradicted** by the live automatic `page_view`; re-check is blocked by 403 | GA4 Admin access + screenshots/API check |
-| Custom definitions visible | Not registered: `mw_traffic` is absent; the 11 existing dimensions still include the obsolete `traffic_type` | Admin access; register `mw_traffic` and archive the old one |
-| Production anonymous Play writes | **PASS (live)**: `201` then `200`, one row for the instance, `user_id=null`, `Track.plays +1` | No action; commit `f7bf920` is deployed. Rate limiting remains a residual risk |
-| GA4 Data/Admin API access | Rotated service-account key returns `403 PERMISSION_DENIED` on both Admin and Data API. Both Firebase CLI OAuth accounts have only `cloud-platform`/`firebase` scopes, so they return `ACCESS_TOKEN_SCOPE_INSUFFICIENT` for GA4 | Re-add `musewave@musewave-517603.iam.gserviceaccount.com` to property `569410779`, or grant an owner OAuth account the `analytics.edit` scope; enable `analyticsdata.googleapis.com` |
-| BigQuery export and rows | No BigQuery/GCP access | Enable export, service account (BigQuery Data Viewer) |
+| Real GA4 receipt, DebugView, reports | **PASS (live receipt, 2026-12-17)** — `/g/collect` hits for `page_view`, `search`, `track_play`, `track_qualified_stream`, `listen_time`; GA4 Realtime delta 1 `track_play` + 1 `track_qualified_stream`. Standard report parameter query shows populated custom fields for earlier external events; latest test-tagged events await standard processing. | No action for receipt; wait for standard reporting day and re-check cohort |
+| Google signals OFF, retention 14 months, enhanced measurement OFF | **PASS (2026-12-17 Admin API re-audit)** — Signals disabled, retention 14 months, enhanced measurement all toggles off; GTM config tag `send_page_view=false` and live run had one tagged page_view, zero untagged. | No action |
+| Custom definitions visible | **PASS (2026-12-17 Admin API + Data API)** — 11 event-scoped dimensions (`mw_traffic` included) + 4 custom metrics active; `traffic_type` archived. Standard Data API report showed `mw_traffic`, `track_id`, `reason`, `played_seconds`, `threshold_seconds`, `seconds` populated. | No action; standard report processing delay for latest test events is expected |
+| Production anonymous Play writes | **PASS (live)**: `201` then `200`, one row for the instance, `user_id=null`, `listened_seconds=33.06`, `play_instance=1`, `Track.plays 9 (+1)` | No action; commit `f7bf920` is deployed. Rate limiting remains a residual risk |
+| GA4 Data/Admin API access | **PASS (2026-12-17)** — service account has `predefinedRoles/admin`; Admin audit `errors=[]` and Data API Realtime/standard reports return `200`. Earlier `403` superseded. | No action; keep key outside repo |
+| BigQuery export and rows | No BigQuery/GCP access; billing disabled; no link | Enable export, service account (BigQuery Data Viewer) if raw-event retention/reporting is still required |
 | BigQuery 14-month retention | A 60-day maximum means the project is in **BigQuery Sandbox** (no billing); Sandbox forces all tables to expire at 60 days | Enable billing, set dataset default table expiration to 425 days, then update every existing `events_*` table (see `GA4_MEASUREMENT_SPEC.md`) |
-| Sign-up reconciliation | No test accounts, no backend DB | 2 test accounts + Django admin/DB export |
-| Stream reconciliation (±2% over ≥50) | Local proof done (1:1); production is 1 GA qualified stream / 1 backend Play, but the ≥50-play cohort and GA4/BigQuery receipt are missing | Restore GA4 access + DB export/BigQuery rows for a production cohort |
+| Sign-up reconciliation | No test accounts, no backend DB access from this machine | 2 test accounts + Django admin/DB export |
+| Stream reconciliation (±2% over ≥50) | Live 1:1 PASS on 2026-12-17 (`f750f01d…`), plus local close-tab/switch runs; ≥50-stream production cohort and GA4→backend bulk comparison are still missing | Run ≥50 test-tagged streams and compare backend `Play` rows against GA4 Realtime/standard/BigQuery |
 | Visits vs CDN/server logs | Firebase Hosting has no per-request access logs exposed | Cloudflare/proxy or backend request log; then export |
 | Location spot-check | No VPN exits / property access | 5 VPN exits + DebugView/BQ geo |
 | Mobile script (below) | No iOS/Android devices or staging | Run manually, record results |

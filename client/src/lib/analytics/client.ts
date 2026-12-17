@@ -2,8 +2,9 @@
  * Consent-gated GA4 client.
  *
  * Design decisions (global / strictest-regime build):
- *  - gtag.js is NOT injected until consent is `granted`. Before that there are
- *    zero requests to Google and zero analytics cookies.
+ *  - The Google Tag Manager container (`gtm.js`) is NOT injected until
+ *    consent is `granted`. Before that there are zero requests to Google and
+ *    zero analytics cookies.
  *  - Every hit passes through PII scrubbing and a consent check.
  *  - Declining/withdrawing sets the documented `ga-disable-<ID>` kill switch,
  *    updates consent mode to denied, removes `_ga*` cookies and drops the queue.
@@ -20,7 +21,7 @@ import {
   ANALYTICS_DEBUG_DEFAULT,
   ANALYTICS_DISABLE_FLAG,
   ANALYTICS_ENABLED,
-  GA_MEASUREMENT_ID,
+  GTM_CONTAINER_ID,
 } from "./config";
 import {
   ANALYTICS_CONSENT_STORAGE_KEY,
@@ -141,7 +142,18 @@ function collectionAllowed(): boolean {
   return true;
 }
 
-/** Inject gtag.js once, with consent granted and ads/signals disabled. */
+/**
+ * Inject the Google Tag Manager container once, with consent granted.
+ *
+ * The GA4 stream is configured inside the GTM container
+ * (`GTM-T3DZB93N`): the destination Google tag loads with
+ * `send_page_view=false`, and custom-event triggers forward the plain
+ * dataLayer events pushed by `dispatch()` through one GA4 Event tag.
+ *
+ * `gtag()` is still used only for consent mode and shared settings; GA4
+ * events are NOT sent with `gtag("event", ...)` because GTM does not turn
+ * those calls into Custom Event trigger fires.
+ */
 function ensureGtag(): boolean {
   if (!ANALYTICS_ENABLED || !isBrowser()) return false;
   if (gtagLoaded) return true;
@@ -150,14 +162,13 @@ function ensureGtag(): boolean {
   win.dataLayer = (win.dataLayer as unknown[] | undefined) ?? [];
   if (typeof win.gtag !== "function") {
     // Match the canonical gtag snippet exactly: push the `arguments` object,
-    // not a rest-array. gtag.js expects this shape.
+    // not a rest-array. GTM's gtag integration expects this shape.
     win.gtag = function gtag() {
       (win.dataLayer as unknown[]).push(arguments);
     };
   }
 
   const gtag = win.gtag as (...args: unknown[]) => void;
-  gtag("js", new Date());
   gtag("consent", "default", {
     ad_storage: "denied",
     ad_user_data: "denied",
@@ -166,19 +177,23 @@ function ensureGtag(): boolean {
     functionality_storage: "granted",
     security_storage: "granted",
   });
-  gtag("config", GA_MEASUREMENT_ID, {
-    send_page_view: false,
-    allow_google_signals: false,
-    allow_ad_personalization_signals: false,
-    anonymize_ip: true,
-    ...(window.location.protocol === "https:" ? { cookie_flags: "SameSite=Lax;Secure" } : {}),
-    ...(isAnalyticsDebugMode() ? { debug_mode: true } : {}),
-  });
+  gtag("js", new Date());
+  // The container owns both Google tags: the GA4 destination tag (page views
+  // off) and the GA4 Event tag. Do not send `config` here: a second config
+  // can double-count hits.
+  const setParams: Record<string, unknown> = {};
+  if (window.location.protocol === "https:") setParams.cookie_flags = "SameSite=Lax;Secure";
+  if (isAnalyticsDebugMode()) setParams.debug_mode = true;
+  if (Object.keys(setParams).length > 0) gtag("set", setParams);
+
+  // Standard GTM snippet marker. App events are pushed after this entry and
+  // are picked up by the container's Custom Event trigger.
+  (win.dataLayer as unknown[]).push({ "gtm.start": Date.now(), event: "gtm.js" });
 
   const script = document.createElement("script");
   script.async = true;
-  script.src = `https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(GA_MEASUREMENT_ID)}`;
-  script.dataset.mwAnalytics = "gtag";
+  script.src = `https://www.googletagmanager.com/gtm.js?id=${encodeURIComponent(GTM_CONTAINER_ID)}`;
+  script.dataset.mwAnalytics = "gtm";
   document.head.appendChild(script);
 
   gtagLoaded = true;
@@ -257,9 +272,12 @@ function rememberForDebug(event: TrackedEvent): void {
 
 function dispatch(event: TrackedEvent): void {
   if (!ensureGtag()) return;
-  const gtag = (window as Window & { gtag?: (...args: unknown[]) => void }).gtag;
-  if (typeof gtag !== "function") return;
-  gtag("event", event.name, event.params);
+  const win = getWindow();
+  if (!win) return;
+  win.dataLayer = (win.dataLayer as unknown[] | undefined) ?? [];
+  // Plain dataLayer event object: GTM Custom Event triggers match on `event`
+  // and the GA4 Event tag reads each parameter from its Data Layer Variable.
+  (win.dataLayer as unknown[]).push({ ...event.params, event: event.name });
   dispatchedCount += 1;
   if (isAnalyticsDebugMode()) {
     // eslint-disable-next-line no-console

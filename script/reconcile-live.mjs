@@ -167,6 +167,7 @@ const result = {
   playback: null,
   backend: null,
   ga4: null,
+  ga4Baseline: null,
   consoleErrors,
   pageErrors,
   verdict: null,
@@ -185,8 +186,40 @@ try {
     trackPlays: beforeTrack.body?.plays ?? null,
   };
 
+  const realtimeEventFilter = {
+    filter: {
+      fieldName: "eventName",
+      inListFilter: {
+        values: ["track_play", "track_qualified_stream"],
+      },
+    },
+  };
+  const realtimeEventBody = {
+    dimensions: [{ name: "eventName" }],
+    metrics: [{ name: "eventCount" }],
+    dimensionFilter: realtimeEventFilter,
+    limit: 20,
+  };
+  try {
+    const baseline = await dataApi("runRealtimeReport", realtimeEventBody);
+    result.ga4Baseline = {
+      rows: baseline.rows ?? [],
+      counts: eventCounts(baseline),
+    };
+  } catch (error) {
+    result.steps.realtimeBaseline = `failed: ${error.message}`;
+    result.ga4Baseline = { rows: [], counts: {} };
+  }
+
   browser = await chromium.launch({ channel: "chromium" });
-  context = await browser.newContext({ locale: "en-US" });
+  // GA4 bot filtering drops the default `HeadlessChrome/...` user agent, so
+  // use a normal desktop Chrome UA for the production probe. Everything else
+  // (scripts, consent gate, cookies, network hits) is unchanged.
+  context = await browser.newContext({
+    locale: "en-US",
+    userAgent:
+      "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36",
+  });
   const page = await context.newPage();
 
   page.on("console", (message) => {
@@ -319,6 +352,12 @@ try {
       } catch {
         // leave params empty for malformed URLs
       }
+      const eventParams = {};
+      for (const [key, value] of Object.entries(params)) {
+        if (/^(ep\.|epn\.)/.test(key) || ["en", "tid", "gcs", "gcd"].includes(key)) {
+          eventParams[key] = value;
+        }
+      }
       return {
         en: params.en ?? null,
         tid: params.tid ?? null,
@@ -331,6 +370,9 @@ try {
           params["ep.threshold_seconds"] ??
           params.threshold_seconds ??
           null,
+        search_term: params["ep.search_term"] ?? params.search_term ?? null,
+        seconds: params["epn.seconds"] ?? params["ep.seconds"] ?? params.seconds ?? null,
+        eventParams,
         url: hit.url.slice(0, 200),
       };
     }),
@@ -399,14 +441,12 @@ try {
     },
   };
 
+  // Realtime reports reject custom dimensions. Use eventName only for receipt
+  // and compare the count delta against the backend row.
   const realtimeTrackBody = {
-    dimensions: [
-      { name: "eventName" },
-      { name: "customEvent:track_id" },
-      { name: "customEvent:mw_traffic" },
-    ],
+    dimensions: [{ name: "eventName" }],
     metrics: [{ name: "eventCount" }],
-    dimensionFilter: trackFilter,
+    dimensionFilter: realtimeEventFilter,
     limit: 20,
   };
 
@@ -429,7 +469,7 @@ try {
   };
 
   let realtimeTrack = null;
-  for (let attempt = 1; attempt <= 8; attempt += 1) {
+  for (let attempt = 1; attempt <= 16; attempt += 1) {
     try {
       realtimeTrack = await dataApi("runRealtimeReport", realtimeTrackBody);
     } catch (error) {
@@ -470,8 +510,12 @@ try {
   const untaggedPageViews = result.playback.collectHits.filter(
     (hit) => hit.en === "page_view" && !hit.mw_traffic,
   ).length;
-  const gaQualified = ga4.realtime.track.counts["track_qualified_stream"] ?? 0;
-  const gaPlay = ga4.realtime.track.counts["track_play"] ?? 0;
+  const baselineQualified = result.ga4Baseline?.counts?.["track_qualified_stream"] ?? 0;
+  const baselinePlay = result.ga4Baseline?.counts?.["track_play"] ?? 0;
+  const gaQualifiedAfter = ga4.realtime.track.counts["track_qualified_stream"] ?? 0;
+  const gaPlayAfter = ga4.realtime.track.counts["track_play"] ?? 0;
+  const gaQualified = Math.max(0, gaQualifiedAfter - baselineQualified);
+  const gaPlay = Math.max(0, gaPlayAfter - baselinePlay);
   const gaBlocked = ga4.errors.some((error) => /403|PERMISSION_DENIED/.test(error));
   const playStatuses = result.backend.playPostStatuses;
   const authBlocked = playStatuses.length > 0 && playStatuses.every((status) => status === 401);
@@ -487,7 +531,7 @@ try {
     pageViewTagCoverage:
       untaggedPageViews === 0
         ? "PASS"
-        : `FAIL (${untaggedPageViews}/${pageViewHits} page_view hits lack mw_traffic; check enhanced measurement)`,
+        : `FAIL (${untaggedPageViews}/${pageViewHits} page_view hits lack mw_traffic; automatic Google tag page_view)`,
     ga4RealtimeReceipt:
       gaQualified > 0
         ? "PASS"
@@ -514,7 +558,11 @@ try {
           : authBlocked
             ? "BLOCKED (no backend row; 401)"
             : `MISMATCH (ga=${gaQualified}, backend=${rowsForSession.length})`,
-    gaRealtimeCounts: { track_play: gaPlay, track_qualified_stream: gaQualified },
+    gaRealtimeCounts: {
+      after: { track_play: gaPlayAfter, track_qualified_stream: gaQualifiedAfter },
+      baseline: { track_play: baselinePlay, track_qualified_stream: baselineQualified },
+      delta: { track_play: gaPlay, track_qualified_stream: gaQualified },
+    },
     wireCounts: { page_view: pageViewHits, track_play: playHits, track_qualified_stream: qualifiedHits },
   };
 } catch (error) {
@@ -560,9 +608,9 @@ console.log(
         : null,
       ga4: result.ga4
         ? {
-            realtime: result.ga4.realtime.track?.counts,
+            realtime: result.verdict?.gaRealtimeCounts,
             standard: result.ga4.standard.track?.counts,
-            trafficTypes: (result.ga4.realtime.track?.rows ?? []).map(
+            trafficTypes: (result.ga4.standard.track?.rows ?? []).map(
               (row) => row.dimensionValues?.[2]?.value,
             ),
             errors: result.ga4.errors,

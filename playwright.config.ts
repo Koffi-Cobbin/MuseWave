@@ -39,6 +39,7 @@ export default defineConfig({
         env: {
           ...process.env,
           VITE_GA_MEASUREMENT_ID: process.env.E2E_GA_ID ?? "G-TEST000001",
+          VITE_GTM_CONTAINER_ID: process.env.E2E_GTM_ID ?? "GTM-TEST0001",
           VITE_GA_ALLOW_DEV: "1",
           VITE_GA_DEBUG: "1",
         } as Record<string, string>,

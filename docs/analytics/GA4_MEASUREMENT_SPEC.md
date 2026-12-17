@@ -1,19 +1,19 @@
 # GA4 measurement spec — MuseWave (web MVP)
 
-Implementation: hard-coded `gtag.js` (no GTM) in `client/src/lib/analytics/`.  
-Config: `VITE_GA_MEASUREMENT_ID` (required to enable), `VITE_GA_DEBUG`, `VITE_GA_ALLOW_DEV`.  
-All events pass through `sanitizeEventParams()` and the consent gate before reaching `dataLayer`.
+Implementation: **GTM web container `GTM-T3DZB93N`** (account `6438516584`, container `328216882`, Version 2 published 2026-12-17 09:22 UTC) configured in Google Tag Manager, driven by `client/src/lib/analytics/`.
+Config: `VITE_GA_MEASUREMENT_ID` (`G-M68ZW4NXEG`, kill switch) **and** `VITE_GTM_CONTAINER_ID` (`GTM-T3DZB93N`, script) are both required to enable; optional `VITE_GA_DEBUG`, `VITE_GA_ALLOW_DEV`.
+All events pass through `sanitizeEventParams()` and the consent gate before reaching `dataLayer`. App events are plain `dataLayer.push({ event: name, ...params })`; `gtag()` is used only for consent mode/setup, never for `gtag("event", ...)`.
 
 ## 1. Collection model
 
 - One GA4 **web stream** for the SPA (`https://muse-wave.web.app` + custom domain if used): **“MuseWave Web - Production”**, stream `16534214891`, measurement ID `G-M68ZW4NXEG`.
-- `send_page_view: false` in `gtag('config')`; the app sends `page_view` itself on every SPA route change.
-- **Enhanced measurement must be OFF** (otherwise GA4 adds its own `page_view` on history changes and a duplicate `file_download`). **Live contradiction (2026-12-16):** an automatic `page_view` with raw URL/empty title and no app params was observed; it reproduces with the real measurement ID but not with a fake ID. Confirm the toggle is off for stream `16534214891`.
-- No `user_id`, no user properties, no ads/remarketing, no Google signals.
-- `mw_traffic` is attached to **every** event (`external` default; `internal`/`test` via `?internal=1`, `?test=1`, `localStorage.mw_internal=1`). **Renamed from `traffic_type` on 2026-12-16:** gtag silently drops the GA4-managed `traffic_type` parameter, so it never reached the wire; a live probe confirmed `mw_traffic` is serialized while `traffic_type` is not.
-- DebugView: add `?ga_debug=1` (adds `debug_mode: true`).
+- GTM config tag `GA4 - MuseWave config` targets `G-M68ZW4NXEG` with `send_page_view=false`; the app sends `page_view` itself on every SPA route change through the event tag (`GA4 - MuseWave events`, trigger `CE - MuseWave analytics events`, 21 Data Layer variable mappings). Both GA4 tags require `analytics_storage`; container settings `ogt_auto_events` and `ogt_1p_data_v2` are disabled.
+- **Enhanced measurement is verified OFF** (Admin API re-audit 2026-12-17: all toggles off). The 2026-12-16 automatic `page_view` came from the old container/direct gtag setup; the GTM-based live run on 2026-12-17 showed one tagged `page_view` per route and zero untagged page views.
+- No `user_id`, no user properties, no ads/remarketing, no Google signals (Admin API: `GOOGLE_SIGNALS_DISABLED`).
+- `mw_traffic` is attached to **every** event (`external` default; `internal`/`test` via `?internal=1`, `?test=1`, `localStorage.mw_internal=1`). **Renamed from `traffic_type` on 2026-12-16:** gtag silently drops the GA4-managed `traffic_type` parameter, so it never reached the wire; `mw_traffic` is registered as an event-scoped custom dimension and `traffic_type` is archived.
+- DebugView: add `?ga_debug=1` (adds `debug_mode: true`, forwarded via the GTM Data Layer variable).
 - Offline: events are queued in `localStorage` (max 50, 24h TTL) and flushed on `online`.
-- Consent: gtag.js is not injected until `granted`; decline/withdraw sets `ga-disable-<ID>` and clears cookies.
+- Consent: `gtm.js?id=GTM-T3DZB93N` is not injected until `granted`; decline/withdraw sets `ga-disable-<ID>`, consent update denied, and clears cookies.
 
 ## 2. Events
 
@@ -80,7 +80,7 @@ incremented atomically with `F('plays') + 1`.
 
 ## 3. Parameters → GA4 custom definitions
 
-Register under **Admin → Custom definitions**. GA4 standard properties allow 50 custom dimensions and 50 custom metrics; this spec uses **11 registrable custom dimensions + 4 custom metrics**. `debug_mode` is a built-in parameter and is not registered. The legacy `traffic_type` custom dimension is obsolete (gtag never populated it); archive it and register `mw_traffic`.
+Register under **Admin → Custom definitions**. GA4 standard properties allow 50 custom dimensions and 50 custom metrics; this spec uses **11 event-scoped custom dimensions + 4 custom metrics**, all active as of the 2026-12-17 Admin API re-audit (`errors=[]`). `debug_mode` is a built-in parameter and is not registered. The legacy `traffic_type` custom dimension was archived (gtag never populated it); `mw_traffic` is registered. Standard page fields (`page_location`, `page_path`, `page_title`, `page_referrer`) and `search_term` are GA4 built-in dimensions.
 
 ### Event-scoped dimensions
 | Parameter | Type | Used by | Notes |
@@ -198,25 +198,25 @@ If billing cannot be enabled, BigQuery raw-event retention is limited to **60 da
 
 | Check | Threshold | Status |
 |---|---|---|
-| Consent violations (hits before consent, after decline, after withdrawal) | **0** | Verified client-side (Playwright) |
-| Event loss (Playwright-generated test events vs BigQuery rows) | **≤ 1%** | **UNVERIFIED** — BigQuery export not configured; live GA4 Data API returned `403` for the service account. The Firebase CLI OAuth accounts also lack Analytics scopes (`ACCESS_TOKEN_SCOPE_INSUFFICIENT`) |
-| Custom parameter visibility | **100%** of spec params in DebugView + BigQuery | **PARTIAL** — client payloads verified; the live wire dropped `traffic_type` (renamed `mw_traffic` on 2026-12-16); 11 custom dimensions + 4 metrics are registered, but `mw_traffic` still needs registration and the obsolete `traffic_type` should be archived; DebugView/BigQuery not run |
-| Test-account sign-ups | GA `sign_up` = backend creations **exactly** (same window) | **CONDITIONAL** — 2/2 UI signups produced `sign_up` client/network dispatches and `201`/`200` backend calls; GA4 receipt unverified |
-| Test-account streams | GA `track_qualified_stream` vs backend `Play` rows **±2%** | **PASS locally (v2) and live 1:1** — local close-tab: 1 qualified / 1 Play (`listened_seconds=36.51`); local switch: 1 qualified / 1 Play (`201` + `200`, `listened_seconds=35.48`). Live production (`44dbf425…`): 1 qualified stream / 1 Play (`user_id=null`, `listened_seconds=33.18`, `Track.plays +1`). The **±2% over ≥50 plays** check still needs GA4 receipt/BigQuery (Data API 403). |
-| Visits | GA sessions vs server/CDN requests **±10%**, every gap explained (consent refusals, bots, blockers, caching, prefetch) | **UNVERIFIED** — local middleware logs only `/api`; production/CDN logs not supplied |
-| Location | ≥4 of 5 known VPN exits resolve to the expected country/city metro | Not run |
-| Retention | 14 months set and confirmed | **VERIFIED** via Admin API (`FOURTEEN_MONTHS`) |
-| Google signals | Off, confirmed in Admin | **VERIFIED** via Admin API (`GOOGLE_SIGNALS_DISABLED`) |
-| Enhanced measurement | Off, all toggles | **CONTRADICTED 2026-12-16** — the live wire shows an automatic `page_view` with raw URL/empty title and no app params; reproduced locally with the real measurement ID but not with a fake ID. Verify and turn off enhanced measurement (especially page views/history changes) for stream `16534214891`; the Admin API is currently 403. |
-| Key events | 8 specified | **VERIFIED** — 8 required present; `purchase` remains a non-deletable default and is not emitted |
+| Consent violations (hits before consent, after decline, after withdrawal) | **0** | **VERIFIED** — live pre-consent 0 Google requests / 0 `_ga` cookies (`f750f01d…`); Playwright covers decline+reload and withdrawal+cookie clear (11 passed, 2 skipped) |
+| Event loss (Playwright-generated test events vs BigQuery rows) | **≤ 1%** | **UNVERIFIED at volume** — live 1:1 parity PASS on 2026-12-17; BigQuery export not configured and ≥50-event cohort not run. GA4 Admin/Data API access now works (`200`) |
+| Custom parameter visibility | **100%** of spec params in DebugView + BigQuery | **CONFIG PASS / WIRE PASS / STANDARD PENDING** — 11 custom dimensions + 4 metrics active (`mw_traffic` included); live wire hits carried `ep.mw_traffic`, `track_id`, `search_term`, `surface`, `played_seconds=30`, `threshold_seconds=30`, `seconds=34`, `reason`; standard Data API report showed populated `mw_traffic`, `track_id`, `reason`, `played_seconds`, `threshold_seconds`, `seconds` for earlier external events; latest `mw_traffic=test` events are in Realtime and await standard processing. DebugView/BigQuery not run |
+| Test-account sign-ups | GA `sign_up` = backend creations **exactly** (same window) | **CONDITIONAL** — 2/2 UI signups produced `sign_up` client/network dispatches and `201`/`200` backend calls in local run; live GA4 receipt for sign_up not re-run |
+| Test-account streams | GA `track_qualified_stream` vs backend `Play` rows **±2%** | **PASS for live 1:1** — local close-tab: 1 qualified / 1 Play (`listened_seconds=36.51`); local switch: 1 qualified / 1 Play (`201` + `200`, `listened_seconds=35.48`); live production 2026-12-17 (`f750f01d…`): 1 qualified stream in GA4 Realtime / 1 Play (`clientPlayId=5e4a6f55-ef91-4778-a2cb-1820fc492d1d`, `user_id=null`, `listened_seconds=33.06`, `Track.plays=9`, `+1`). The **±2% over ≥50 plays** cohort remains unverified |
+| Visits | GA sessions vs server/CDN requests **±10%**, every gap explained (consent refusals, bots, blockers, caching, prefetch) | **UNVERIFIED** — Firebase Hosting exposes no per-request/CDN logs; backend logs `/api` only |
+| Location | ≥4 of 5 known VPN exits resolve to the expected country/city metro | **NOT RUN** — Realtime showed `Ghana` for the live test probe; 5-exit spot check pending |
+| Retention | 14 months set and confirmed | **VERIFIED** via Admin API (`FOURTEEN_MONTHS`, 2026-12-17) |
+| Google signals | Off, confirmed in Admin | **VERIFIED** via Admin API (`GOOGLE_SIGNALS_DISABLED`, 2026-12-17) |
+| Enhanced measurement | Off, all toggles | **VERIFIED** via Admin API 2026-12-17 (all toggles off); live GTM run had one tagged `page_view` and zero untagged page views |
+| Key events | 8 specified | **VERIFIED** — 8 required present; `purchase` remains GA4's non-deletable default and is not emitted; no app/GTM ecommerce tracking is enabled |
 | BigQuery export | Daily, web-only, streaming off, 14-month expiry | **BLOCKED** — no BigQuery link; `musewave-517603` has billing disabled; location not chosen |
 
 **No test result may be promoted to PASS without the raw source (network/BigQuery/backend), not a GA4 report screenshot.**
 
 ## 6. Implementation notes / pitfalls
 
-- `allow_google_signals: false` and `allow_ad_personalization_signals: false` are sent in `gtag('config')`, but **Google signals is a property-level toggle** — it must be turned off in Admin.
+- `allow_google_signals: false` and `allow_ad_personalization_signals: false` are sent in the consent/setup commands, and the property toggle is **OFF** (Admin API verified 2026-12-17).
 - `anonymize_ip` is a Universal Analytics setting; GA4 does not log IPs but uses them for geo. Keep it for intent, do not cite it as an IP guarantee.
 - `page_location` strips all query params except `utm_*`; `page_path` normalises `/artist/:slug`, `/playlists/:id`, `/playlists/link/:token`, `/verify-email/:uid/:token`, `/reset-password/:uid/:token`, `/library/playlists/:id`.
 - Do not add `user_id` later without a privacy review: it turns pseudonymous analytics into account-linked processing.
-- If GTM is adopted later, keep the same event/param contract and move the consent gate to the container (Consent Mode + tag triggers). The current build does not load GTM.
+- GTM is now live (`GTM-T3DZB93N`). Keep the same event/param contract and the consent gate; adding an event to `events.ts` requires updating the GTM Custom Event trigger regex and the 21 Data Layer Variable mappings (or publishing a new container version). GTM automatic event detection and user-provided data collection stay disabled.

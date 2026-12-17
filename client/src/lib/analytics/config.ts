@@ -1,9 +1,11 @@
 /**
  * Analytics configuration.
  *
- * The measurement ID is baked in at build time from `VITE_GA_MEASUREMENT_ID`.
- * When it is absent the entire analytics layer is a no-op, so local dev and
- * previews never send hits by accident.
+ * Both IDs are baked in at build time: the GA4 measurement ID
+ * (`VITE_GA_MEASUREMENT_ID`) is used for the `ga-disable-<ID>` kill switch,
+ * and the GTM web container ID (`VITE_GTM_CONTAINER_ID`) is the script that
+ * loads. When either is absent the entire analytics layer is a no-op, so
+ * local dev and previews never send hits by accident.
  */
 
 type EnvRecord = Record<string, string | boolean | undefined>;
@@ -15,8 +17,10 @@ function str(value: unknown): string {
 }
 
 export const GA_MEASUREMENT_ID = str(env.VITE_GA_MEASUREMENT_ID);
+export const GTM_CONTAINER_ID = str(env.VITE_GTM_CONTAINER_ID);
 
 export const ANALYTICS_HAS_MEASUREMENT_ID = /^G-[A-Z0-9]{4,}$/i.test(GA_MEASUREMENT_ID);
+export const ANALYTICS_HAS_GTM_CONTAINER_ID = /^GTM-[A-Z0-9]{4,}$/i.test(GTM_CONTAINER_ID);
 
 /** Debug/verbose logging, also forces GA4 DebugView via `debug_mode`. */
 export const ANALYTICS_DEBUG_DEFAULT = ["1", "true", "yes"].includes(
@@ -34,8 +38,10 @@ export const ANALYTICS_ALLOWED_IN_DEV = ["1", "true", "yes"].includes(
 export const IS_PRODUCTION_BUILD =
   env.PROD === true || env.PROD === "true" || str(env.MODE) === "production";
 
-/** Master switch: ID present and (production build or explicitly enabled in dev). */
+/** Master switch: both IDs present and (production build or explicitly enabled in dev). */
 export const ANALYTICS_ENABLED =
-  ANALYTICS_HAS_MEASUREMENT_ID && (IS_PRODUCTION_BUILD || ANALYTICS_ALLOWED_IN_DEV);
+  ANALYTICS_HAS_MEASUREMENT_ID &&
+  ANALYTICS_HAS_GTM_CONTAINER_ID &&
+  (IS_PRODUCTION_BUILD || ANALYTICS_ALLOWED_IN_DEV);
 
 export const ANALYTICS_DISABLE_FLAG = `ga-disable-${GA_MEASUREMENT_ID}`;

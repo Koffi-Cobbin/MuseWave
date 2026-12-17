@@ -6,23 +6,23 @@
 
 | State | What happens |
 |---|---|
-| Unset (first visit) | Banner shown. **No** `gtag.js` script, **no** Google request, **no** analytics cookie, **no** hit. |
-| Granted ("Allow analytics") | `gtag.js` injected, consent mode `analytics_storage: granted` (ads denied), landing `page_view` re-sent, events flow. |
+| Unset (first visit) | Banner shown. **No** GTM (`gtm.js`) script, **no** Google request, **no** analytics cookie, **no** hit. |
+| Granted ("Allow analytics") | `gtm.js?id=GTM-T3DZB93N` injected, consent mode `analytics_storage: granted` (ads denied), landing `page_view` re-sent through the GTM GA4 event tag, events flow. |
 | Declined | `ga-disable-<ID>` kill switch, consent update denied, `_ga*` cookies removed, queue cleared, no hits. Stored so the banner does not reappear. |
 | Withdrawn (`/privacy` → Turn off) | Same as declined while the script remains loaded but disabled; cookies removed; subsequent navigation produces no hits. |
 | Cross-tab change | `storage` event syncs consent state; collection gate follows. |
 
 **Verified in Chromium (Playwright):** zero requests to `googletagmanager.com` / `google-analytics.com` and zero `_ga*` cookies before consent, after decline (+reload), and after withdrawal. See `VERIFICATION_REPORT.md`.
 
-**Not verified:** real GA4 receipt/BigQuery rows (the Data API now returns `403`; the service account and both Firebase CLI OAuth accounts lack access/scope), BigQuery deletion, mobile browsers/service worker caching.
+**Verified 2026-12-17:** live production pre-consent 0 Google requests / 0 `_ga` cookies; after Accept `/g/collect` hits reach GA4 (`page_view`, `search`, `track_play`, `track_qualified_stream`, `listen_time` confirmed in Realtime); Playwright covers decline+reload and withdrawal+cookie clear. **Not configured/verified:** BigQuery export/deletion (billing off), mobile browsers/service worker caching, legal sign-off.
 
-**Property settings verified 2026-12-13 via Admin API:** Google Signals **disabled**, data retention **14 months**, enhanced measurement reported **off**, 11 custom dimensions + 4 custom metrics registered, and the 8 required key events present. `purchase` remains a non-deletable GA4 default key event; the app does not emit purchase events. **2026-12-16 correction:** the live site still sends an automatic enhanced-measurement `page_view` (raw URL, empty title, no app params), so enhanced measurement must be checked and turned off. `mw_traffic` is not registered; the obsolete `traffic_type` should be archived. The Admin API re-check is blocked by `403`.
+**Property settings verified 2026-12-17 via Admin API (`errors=[]`):** Google Signals **disabled**, data retention **14 months**, enhanced measurement **off**, 11 custom dimensions + 4 custom metrics active (`mw_traffic` registered; `traffic_type` archived), and the 8 required key events present. `purchase` remains a non-deletable GA4 default key event; no app/GTM purchase or ecommerce tracking is enabled. GTM container `GTM-T3DZB93N` Version 2 is live with automatic event detection and user-provided data disabled; both GA4 tags require `analytics_storage`.
 
 ## 2. Data inventory (what leaves the browser)
 
 | Data point | Example | Destination | Purpose | Legal basis (global build) | Retention |
 |---|---|---|---|---|---|
-| Page path/title/location/referrer (query stripped to UTM) | `/discover?utm_source=newsletter` | Google Analytics 4 (US), BigQuery export | Understand navigation & acquisition | Consent | 14 months (GA4 property + BQ table expiry; billing-enabled project) |
+| Page path/title/location/referrer (query stripped to UTM) | `/discover?utm_source=newsletter` | Google Analytics 4 (US) (BigQuery export not configured) | Understand navigation & acquisition | Consent | 14 months (GA4 property + BQ table expiry; billing-enabled project) |
 | Client identifier (`_ga` cookie) | `GA1.1.123.456` | GA4 / BigQuery | New vs returning, sessions, DAU/WAU/MAU | Consent | Cookie up to 2 years (GA4 default); event retention 14 months |
 | Approximate location | country, city | GA4 (derived from IP) | Geography reporting | Consent | 14 months |
 | Device/tech | browser, OS, device category, language, screen | GA4 | Tech reporting | Consent | 14 months |
