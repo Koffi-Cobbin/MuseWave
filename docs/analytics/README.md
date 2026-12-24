@@ -1,9 +1,12 @@
 # MuseWave — GA4 readiness audit & verification
 
-**Date:** 2026-12-13  
+**Last reviewed:** 2026-12-24 (no analytics code or evidence changes since commit `f2f7f08`, 2026-12-17)
+**Initial audit date:** 2026-12-13  
 **Scope:** web app (React SPA + PWA), free MVP (no payments/subscriptions), global audience, strict opt-in consent everywhere.  
-**Backend:** external Django API (`https://kofficobbin.pythonanywhere.com`), not in this repository.  
+**Backend:** separate Django API (`https://kofficobbin.pythonanywhere.com`; source in `Backend/`), not hosted by this frontend.  
 **Hosting:** Firebase Hosting project `muse-wave` (`muse-wave.web.app`), SPA rewrite to `/index.html`.
+
+> **Current status summary (2026-12-24):** Production analytics is **live and verified** through 2026-12-17: consent gate, GTM container `GTM-T3DZB93N` Version 2, GA4 stream `G-M68ZW4NXEG`, Admin API settings, Realtime receipt, and 1:1 GA qualified-stream ↔ backend `Play` parity all pass. The overall verdict is still **NO-GO for strict GA4 readiness** only because owner-dependent items remain open: BigQuery export/billing, a ≥50-stream production cohort for ±2% parity, visits vs CDN/server logs, mobile device verification, legal/privacy sign-off, and rate limiting on the public play endpoint. Details and evidence are below and in [`OWNER_ACTIONS_2026-12-15.md`](./OWNER_ACTIONS_2026-12-15.md).
 
 > **2026-12-13 update (local execution):** The GA4 property was audited through the Admin API after enabling it: Google Signals **disabled**, retention **14 months**, enhanced measurement reported **off** (later contradicted by the 2026-12-16 live automatic `page_view`), **11 custom dimensions + 4 custom metrics** registered, and the **8 required key events** created. Two UI-created accounts were reconciled against a local Django DB; both produced `sign_up` and `track_qualified_stream`, but only the account that switched tracks after the 30s threshold produced a backend `Play` row. BigQuery export, sessions-vs-CDN, mobile, and legal decisions remain blocked. Full evidence: [`LOCAL_RECONCILIATION_2026-12-13.md`](./LOCAL_RECONCILIATION_2026-12-13.md).
 >

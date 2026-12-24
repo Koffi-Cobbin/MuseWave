@@ -10,6 +10,8 @@
 [![Django REST](https://img.shields.io/badge/Django%20REST-092E20?logo=django&logoColor=white)](https://www.django-rest-framework.org/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 
+**Live app:** [muse-wave.web.app](https://muse-wave.web.app) (Firebase Hosting)
+
 ---
 
 ## Screenshots
@@ -29,11 +31,16 @@
 - [Getting Started](#getting-started)
 - [Available Scripts](#available-scripts)
 - [Environment Variables](#environment-variables)
+- [Routes](#routes)
 - [Frontend Overview](#frontend-overview)
+- [Local Library, Offline & PWA](#local-library-offline--pwa)
 - [API Integration](#api-integration)
 - [Authentication](#authentication)
-- [Music Player](#music-player)
-- [Playlists](#playlists)
+- [Music Player & Play Measurement](#music-player--play-measurement)
+- [Playlists, Albums & Sharing](#playlists-albums--sharing)
+- [Analytics](#analytics)
+- [Testing](#testing)
+- [Known Issues](#known-issues)
 - [Deployment](#deployment)
 - [Contributing](#contributing)
 - [License](#license)
@@ -42,60 +49,71 @@
 
 ## Features
 
-### 🎵 Track Management
-- Upload audio files with metadata (title, artist, genre, mood, tags)
-- Stream audio with HTTP range-request support
-- Download tracks as file attachments
-- Rich metadata: BPM, musical key, lyrics, cover art, waveform data
+### 🎵 Tracks & Albums
+- Upload audio files with rich metadata (title, artist, original artist, genres, mood, tags, BPM, key, lyrics, cover art, video URL)
+- Multi-genre support with automatic genre catalogue creation
 - Edit and delete tracks with ownership enforcement
+- Track visibility (`public` / `private`) with per-user sharing for private tracks
+- Album management: create albums, order tracks, view album detail, share albums with users (`view` / `edit`)
+- Upload audio to a publish queue when working offline; publish when back online
 
 ### 🎧 Music Player
-- Persistent bottom player bar with play/pause, seek, skip, and volume controls
-- Full-screen **PlayScreen** with album art, lyrics display, and sharing options
-- Queue management — play next, previous, and queue insertion
-- Auto-play configurable per track selection
-- Like, download, and share tracks directly from the player
+- Persistent bottom player bar with play/pause, seek, skip, volume, and repeat/loop support
+- Full-screen **PlayScreen** with album art, lyrics display, and sharing actions
+- Queue management — play next, previous, insert next, and queue sheet
+- Media Session integration and keyboard shortcuts
+- Platform-aware playback strategies (desktop, iOS, Android)
+- Like, download, share, and add to playlist directly from the player
+- **Verified listening measurement** — a qualified stream is recorded after 30s of real listening (or half the duration for tracks ≤60s), deduplicated by `clientPlayId`, with one backend `Play` row per playback instance
+
+### 📚 Local Library & Offline Downloads
+- **Local library (`/library`)**: import audio files from your device (MP3, M4A, AAC, FLAC, OGG, Opus, WAV, WebM) into IndexedDB — files never leave the browser
+- Extract metadata, edit local track details, search, sort, and play local tracks through the same player
+- Device-local playlists with create/edit/delete
+- Push imported tracks to MuseWave through a publish queue
+- **Offline downloads (`/downloads`)**: save remote tracks (audio + cover) to IndexedDB, track storage usage, reorder downloads, play offline
+- Online/offline detection with an offline banner; downloaded tracks remain playable without a connection
+
+### 📱 PWA
+- Web app manifest + service worker (`/sw.js`) for installable, standalone app behaviour
+- Theme colour, Apple touch icons, Open Graph and Twitter cards
 
 ### 📋 Playlists
 - Full CRUD: create, rename, delete playlists
-- Add and remove tracks from playlists
-- Drag-and-drop reordering (planned)
-- **Collaborative sharing** — share playlists via link with view/edit permissions
-- Shared playlist view for recipients (no login required with link)
-- Search and filter your playlists
+- Add, remove, and reorder tracks
+- **Collaborative sharing** — share playlists with specific users (`view` / `edit`) or via a public link token
+- Shared-with-me and shared-by-me views; shared playlist page needs no login
+- Private tracks inside playlists respect visibility rules
 
-### 🎨 Artist Profiles
-- Dedicated artist pages with bio, stats, and social links
-- Follower count, monthly listener metrics
-- Track listing with play controls
-- Album discography display
-- Support/patronage dialog
-- Profile customization (avatar, header image, location, website)
+### 🎨 Artist Profiles & Dashboard
+- Dedicated artist pages with bio, stats, social links, latest release, search/sort/paginated track listing, and albums
+- **Artist dashboard (`/dashboard`)**: track count and visibility stats, All/Public/Private filters, inline visibility toggle, share private tracks, refresh
+- Profile customization (avatar, header image, location, website, social links)
+- **My Tracks (`/tracks`)** and **My Albums (`/albums`)** management pages
 
 ### 🔍 Discover & Search
-- Browse all tracks with sort options: Latest, Most Played, Most Liked
-- Genre filtering with horizontal pill selector
-- Paginated results (8 tracks per page)
-- Search tracks and artists via sidebar or discover page
-- Full-text search backed by Django backend
+- Home page with featured track, new releases carousel, trending artists, and recently played
+- Browse all tracks with sorting (Latest, Most Played, Most Liked) and pagination
+- Genre filtering, mood/tag filters, and debounced search across tracks and artists
+- Charts and new-release surfaces powered by the Django API
 
 ### 👥 Social Features
 - Follow/unfollow artists
 - Like/unlike tracks
+- In-app **notifications** (bell with unread count) for new releases from followed artists and content shared with you
 - Email verification and password reset flows
 - JWT authentication with automatic token refresh
 
 ### 📊 Analytics
-- Per-track statistics: daily plays, unique listeners, average listen duration, completion rate
-- Per-user statistics: total tracks, plays, likes, downloads, followers, monthly listeners
-- Play tracking with duration and completion metrics
+- **Creator statistics** (from the Django backend): per-track daily plays, unique listeners, average listen duration, completion rate; per-user totals for tracks, plays, likes, downloads, followers, and monthly listeners — surfaced on artist and dashboard pages
+- **Product analytics (GA4 via Google Tag Manager)**: strictly opt-in, consent-gated event tracking with a privacy page (`/privacy`) and cookie/kill-switch controls
+- See [`docs/analytics/README.md`](docs/analytics/README.md) for the full measurement spec, privacy map, verification report, and current go/no-go status
 
 ### 🎨 Design
-- **"Dark Future Studio"** theme — deep charcoal backgrounds, emerald green accents, glassmorphism surfaces
-- Responsive design — mobile bottom navigation, desktop sidebar layout
+- **"Dark Future Studio"** theme — deep charcoal backgrounds, emerald/cyan accents, glassmorphism surfaces
+- Responsive design — mobile bottom navigation + account sheet, desktop sidebar layout
 - Smooth animations powered by Framer Motion
 - shadcn/ui component library with Radix UI primitives
-- Noise textures, glow effects, and gradient backgrounds
 
 ---
 
@@ -104,166 +122,151 @@
 ### Frontend
 | Category | Technology |
 |----------|-----------|
-| **Core** | [React 19](https://react.dev/), [TypeScript](https://www.typescriptlang.org/), [Vite 7](https://vitejs.dev/) |
+| **Core** | [React 19](https://react.dev/), [TypeScript 5.6](https://www.typescriptlang.org/), [Vite 7](https://vitejs.dev/) |
 | **Routing** | [Wouter](https://github.com/molefrog/wouter) — minimal client-side router |
+| **Server State** | [TanStack React Query](https://tanstack.com/query/latest) |
 | **UI Components** | [shadcn/ui](https://ui.shadcn.com/) (New York style), [Radix UI](https://www.radix-ui.com/) primitives |
 | **Styling** | [Tailwind CSS v4](https://tailwindcss.com/), CSS variables design tokens |
 | **Animation** | [Framer Motion](https://www.framer.com/motion/) |
-| **Data Fetching** | [TanStack React Query](https://tanstack.com/query/latest) |
-| **Forms** | [React Hook Form](https://react-hook-form.com/) + [Zod](https://zod.dev/) validation |
+| **Forms & Validation** | [React Hook Form](https://react-hook-form.com/) + [Zod](https://zod.dev/) |
 | **Icons** | [Lucide React](https://lucide.dev/), [React Icons](https://react-icons.github.io/react-icons/) |
-| **Rich Text** | [Tiptap](https://tiptap.dev/) (lyrics editor) |
+| **Rich Text** | [Tiptap](https://tiptap.dev/) (lyrics editor), [DOMPurify](https://github.com/cure53/DOMPurify) |
 | **Charts** | [Recharts](https://recharts.org/) |
 | **Carousel** | [Embla Carousel](https://www.embla-carousel.com/) |
-| **Toast** | [Sonner](https://sonner.emilkowal ski.com/) |
+| **Toast** | [Sonner](https://sonner.emilkowal.ski/) |
+| **Offline / Storage** | [IndexedDB via `idb`](https://github.com/jakearchibald/idb), Service Worker, Web App Manifest |
+| **Local Metadata** | [`music-metadata`](https://github.com/Borewit/music-metadata) |
+| **Testing** | [Vitest](https://vitest.dev/) + [fake-indexeddb](https://github.com/dumbmatter/fakeIndexedDB), [Playwright](https://playwright.dev/) |
 
-### Backend
+### Backend & Hosting
 | Category | Technology |
 |----------|-----------|
-| **Local Dev Server** | [Express 5](https://expressjs.com/) |
-| **Production API** | [Django REST Framework](https://www.django-rest-framework.org/) (hosted externally) |
-| **Database** | PostgreSQL |
-| **ORM (schema)** | [Drizzle ORM](https://orm.drizzle.team/) |
-| **Auth** | JWT via [Django SimpleJWT](https://django-rest-framework-simplejwt.readthedocs.io/) |
-| **Real-time** | [WebSockets](https://github.com/websockets/ws) |
-| **Build** | [esbuild](https://esbuild.github.io/) (server bundling), Vite (client bundling) |
+| **API** | Separate [Django REST Framework](https://www.django-rest-framework.org/) service (see [`../Backend/README.md`](../Backend/README.md)) |
+| **Local Dev Server** | [Express 5](https://expressjs.com/) + Vite middleware — serves the SPA only; all data routes live in Django |
+| **Production Hosting** | [Firebase Hosting](https://firebase.google.com/docs/hosting) (static SPA with rewrite to `/index.html`) |
+| **Optional Node Server** | Express static server for hosting outside Firebase (`npm start`) |
+| **Analytics** | Google Analytics 4 (`G-M68ZW4NXEG`) delivered through Google Tag Manager (`GTM-T3DZB93N`) |
 
 ---
 
 ## Architecture
 
 ```
-┌─────────────────────────────────────────────────────────────────┐
-│                         Browser                                  │
-│  ┌───────────────────────────────────────────────────────────┐  │
-│  │              React SPA (Vite 7)                           │  │
-│  │  ┌──────────┐  ┌──────────┐  ┌───────────────────────┐  │  │
-│  │  │AuthContext│  │PlayerCtx │  │PlaylistContext        │  │  │
-│  │  └─────┬────┘  └────┬─────┘  └──────────┬────────────┘  │  │
-│  │        │            │                   │                 │  │
-│  │  ┌─────┴────────────┴───────────────────┴────────────┐  │  │
-│  │  │              Pages (Wouter Router)                 │  │  │
-│  │  │  Home | Discover | Upload | Artist | Playlists    │  │  │
-│  │  │  PlaylistDetail | SharedPlaylist | VerifyEmail    │  │  │
-│  │  │  ResetPassword | 404                              │  │  │
-│  │  └───────────────────────┬───────────────────────────┘  │  │
-│  │                          │                                │  │
-│  │  ┌───────────────────────▼───────────────────────────┐  │  │
-│  │  │           API Client (apiRequestJson)               │  │  │
-│  │  │   ~ snake_case ↔ camelCase auto-transformation ~   │  │  │
-│  │  │   ~ JWT Bearer token injection ~                    │  │  │
-│  │  │   ~ Automatic 401 → token refresh retry ~          │  │  │
-│  │  └───────────────────────┬───────────────────────────┘  │  │
-│  └──────────────────────────┼──────────────────────────────┘  │
-└─────────────────────────────┼────────────────────────────────┘
-                              │ HTTPS
-┌─────────────────────────────▼────────────────────────────────┐
-│              Django REST Framework API                        │
-│         Hosted at https://kofficobbin.pythonanywhere.com      │
-│                                                               │
-│  ┌──────────┐  ┌──────────┐  ┌──────────┐  ┌──────────────┐  │
-│  │  Users   │  │  Tracks  │  │ Playlists│  │  Social      │  │
-│  │  Auth    │  │  Albums  │  │ Shares   │  │  Likes       │  │
-│  │  Profiles│  │  Stream  │  │          │  │  Follows     │  │
-│  └──────────┘  └──────────┘  └──────────┘  │  Comments    │  │
-│                                             └──────────────┘  │
-│  ┌──────────┐  ┌──────────┐                                    │
-│  │Analytics │  │  Search  │    PostgreSQL Database              │
-│  │ Stats    │  │  Index   │                                    │
-│  └──────────┘  └──────────┘                                    │
-└─────────────────────────────────────────────────────────────────┘
++---------------------------------------------------------------------+
+|                            Browser                                  |
+|  +---------------------------------------------------------------+  |
+|  |                    React SPA (Vite 7, PWA)                    |  |
+|  |  AuthContext | PlayerContext | PlaylistContext                |  |
+|  |  OfflineContext | LocalLibraryContext | AnalyticsProvider      |  |
+|  |                                                               |  |
+|  |  Pages (Wouter Router)                                        |  |
+|  |  Home | Discover | Tracks | Upload | Artist | Dashboard       |  |
+|  |  Playlists | PlaylistDetail | SharedPlaylist | My Albums      |  |
+|  |  AlbumDetail | Downloads | Library | LocalPlaylistDetail     |  |
+|  |  VerifyEmail | ResetPassword | Privacy | 404                   |  |
+|  |                                                               |  |
+|  |  API Client (apiRequestJson)                                  |  |
+|  |  ~ snake_case <-> camelCase auto-transformation              |  |
+|  |  ~ JWT Bearer token injection + automatic 401 refresh        |  |
+|  |                                                               |  |
+|  |  IndexedDB: offline downloads, local library, publish queue   |  |
+|  |  Analytics: consent-gated GTM/GA4 (no request before opt-in)  |  |
+|  +------------------------------+--------------------------------+  |
++---------------------------------|-----------------------------------+
+                                  | HTTPS
++---------------------------------v-----------------------------------+
+|              Django REST Framework API                             |
+|         https://kofficobbin.pythonanywhere.com                     |
+|                                                                    |
+|  Users & Auth | Tracks & Albums | Playlists | Sharing              |
+|  Social (Likes/Follows/Notifications) | Search | Analytics        |
+|  Featured Tracks | Shazam/MusicBrainz recognition                  |
+|  FileForge (audio/image CDN) | SQLite (default)                    |
++--------------------------------------------------------------------+
+
+Analytics path (only after explicit opt-in):
+Browser dataLayer -> GTM (GTM-T3DZB93N) -> GA4 (G-M68ZW4NXEG)
 ```
 
 ### Key Design Decisions
 
-1. **Separated Backend**: The Django REST API runs independently. The Express server in this repo only serves the Vite-built frontend in production (or proxies Vite in development). All actual API logic lives in the Django backend.
+1. **Separated Backend**: All application data lives in the Django REST API. The Express server in this folder only serves the built SPA in production (or runs Vite middleware in development); it has no local database or API routes.
 
-2. **Case Transformation Layer**: The Django API uses `snake_case` but the React frontend uses `camelCase`. The `apiRequestJson` utility automatically transforms all request bodies (`camelCase` → `snake_case`) and response bodies (`snake_case` → `camelCase`).
+2. **Case Transformation Layer**: The Django API uses `snake_case` while the React app uses `camelCase`. `apiRequestJson` converts request bodies (`camelCase` → `snake_case`) and response bodies (`snake_case` → `camelCase`).
 
-3. **JWT Auto-Refresh**: If any API call returns a 401, the client automatically attempts a token refresh before retrying. This makes authentication transparent to the user.
+3. **JWT Auto-Refresh**: If an API call returns a 401, the client attempts a token refresh using the stored refresh token and retries transparently.
 
-4. **Context-Driven State**: Auth, Player, and Playlist state are managed via React Context providers, avoiding prop drilling for cross-cutting concerns.
+4. **Context-Driven State**: Auth, Player, Playlist, Offline, Local Library, and Analytics are React Context providers.
+
+5. **Device-First Offline Data**: Offline downloads and the local library live in IndexedDB. Local files are never uploaded unless the user explicitly publishes them.
+
+6. **Consent-Gated Analytics**: GTM/GA4 scripts are not injected until the user accepts analytics. Declining or withdrawing leaves the app fully functional with zero Google requests or `_ga` cookies.
 
 ---
 
 ## Project Structure
 
 ```
-MuseWave/
-├── client/                          # React frontend
-│   ├── src/
-│   │   ├── components/
-│   │   │   ├── ui/                  # shadcn/ui primitives
-│   │   │   │   ├── accordion.tsx
-│   │   │   │   ├── button.tsx
-│   │   │   │   ├── card.tsx
-│   │   │   │   ├── dialog.tsx
-│   │   │   │   ├── dropdown-menu.tsx
-│   │   │   │   ├── input.tsx
-│   │   │   │   ├── toast.tsx
-│   │   │   │   └── ... (60+ components)
-│   │   │   ├── playlists/
-│   │   │   │   ├── PlaylistCard.tsx
-│   │   │   │   ├── CreatePlaylistModal.tsx
-│   │   │   │   ├── RenamePlaylistModal.tsx
-│   │   │   │   ├── SharePlaylistModal.tsx
-│   │   │   │   └── TrackActionsMenu.tsx
-│   │   │   ├── BottomNav.tsx          # Mobile bottom navigation
-│   │   │   ├── LoginModal.tsx         # Login/signup dialog
-│   │   │   ├── LoginDialog.tsx
-│   │   │   ├── PlayerBar.tsx          # Persistent audio player bar
-│   │   │   ├── PlayScreen.tsx         # Full-screen player view
-│   │   │   ├── TrackCard.tsx          # Shared track card component
-│   │   │   ├── LyricsEditor.tsx       # Tiptap-based lyrics editor
-│   │   │   └── album-create.tsx       # Album creation component
-│   │   ├── contexts/
-│   │   │   ├── auth-context.tsx        # JWT authentication state
-│   │   │   ├── player-context.tsx      # Audio player state & queue
-│   │   │   └── playlist-context.tsx    # Playlist CRUD state
-│   │   ├── hooks/
-│   │   │   ├── use-genres.ts           # Genre list fetching
-│   │   │   ├── use-mobile.tsx          # Mobile detection hook
-│   │   │   └── use-toast.ts            # Toast notification hook
-│   │   ├── lib/
-│   │   │   ├── apiConfig.ts            # API endpoints config
-│   │   │   ├── queryClient.ts          # API client with JWT & case transform
-│   │   │   ├── caseTransform.ts        # snake_case ↔ camelCase utilities
-│   │   │   └── utils.ts                # Shared utilities
-│   │   ├── pages/
-│   │   │   ├── home.tsx                # Landing page (hero, tracks, trending)
-│   │   │   ├── discover.tsx            # Browse tracks with filters
-│   │   │   ├── upload.tsx              # Track upload form
-│   │   │   ├── artist.tsx              # Artist profile page
-│   │   │   ├── playlists.tsx           # User's playlist list
-│   │   │   ├── playlist-detail.tsx     # Single playlist view
-│   │   │   ├── shared-playlist.tsx     # Shared/shared playlist view
-│   │   │   ├── verify-email.tsx        # Email verification handler
-│   │   │   ├── reset-password.tsx      # Password reset form
-│   │   │   └── not-found.tsx           # 404 page
-│   │   ├── App.tsx                     # Root component & router
-│   │   ├── main.tsx                    # Entry point
-│   │   └── index.css                   # Global styles & design tokens
-│   └── index.html                      # HTML template
-├── server/                            # Express dev server
-│   ├── index.ts                       # Server entry (middleware + routes)
-│   ├── routes.ts                      # API routes (delegates to Django)
-│   ├── static.ts                      # Production static file serving
-│   └── vite.ts                        # Vite dev middleware setup
-├── shared/                            # Shared between client & server
-│   └── schema.ts                      # Zod schemas (User, Track, Album, Playlist, etc.)
-├── script/
-│   └── build.ts                       # Production build script (esbuild + Vite)
-├── public/                            # Static assets
-│   └── index.html                     # Built HTML template
-├── dist/                              # Build output
-├── .env.development                   # Development environment
-├── .env.production                    # Production environment
-├── drizzle.config.ts                  # Drizzle ORM configuration
-├── postcss.config.js                  # PostCSS config
-├── tsconfig.json                      # TypeScript configuration
-├── vite.config.ts                     # Vite configuration
-├── components.json                    # shadcn/ui configuration
-└── package.json                       # Dependencies & scripts
+Frontend/
+├── client/
+│   ├── index.html                   # SPA shell: PWA meta, manifest, service worker registration
+│   ├── public/                      # Static PWA assets (manifest.json, sw.js, icons, OG image)
+│   └── src/
+│       ├── components/
+│       │   ├── ui/                  # shadcn/ui primitives
+│       │   ├── albums/              # ShareAlbumModal
+│       │   ├── library/             # Local import, local playlists, publish queue, push dialogs
+│       │   ├── playlists/           # Playlist cards/modals, track actions menu
+│       │   ├── tracks/              # ShareTrackModal, TrackEditDialog
+│       │   ├── AnalyticsProvider.tsx
+│       │   ├── AnalyticsConsentBanner.tsx
+│       │   ├── BottomNav.tsx        # Mobile bottom nav + account sheet
+│       │   ├── FeaturedSection.tsx
+│       │   ├── LoginModal.tsx / LoginDialog.tsx
+│       │   ├── LyricsEditor.tsx     # Tiptap lyrics editor
+│       │   ├── NotificationBell.tsx
+│       │   ├── PlayerBar.tsx        # Persistent audio player + play-session tracking
+│       │   ├── PlayScreen.tsx       # Full-screen player
+│       │   ├── QueueSheet.tsx
+│       │   ├── RecentlyPlayed.tsx
+│       │   ├── NewReleasesCarousel.tsx
+│       │   ├── SearchFilter.tsx
+│       │   ├── SidebarNav.tsx       # Desktop sidebar
+│       │   ├── TrackCard.tsx
+│       │   └── ...
+│       ├── contexts/
+│       │   ├── auth-context.tsx     # JWT authentication state
+│       │   ├── player-context.tsx   # Player state & queue
+│       │   ├── playlist-context.tsx # Playlist CRUD & sharing
+│       │   ├── offline-context.tsx  # Offline downloads, online status, storage
+│       │   └── local-library-context.tsx # Device-local import, playlists, publish queue
+│       ├── hooks/                   # Search tracking, media session, local import, offline audio, shared-by/with
+│       ├── lib/
+│       │   ├── analytics/           # Consent-gated GA4 client, events, sanitizer, consent store
+│       │   ├── apiConfig.ts         # API endpoint map
+│       │   ├── queryClient.ts       # API client with JWT + case transform
+│       │   ├── caseTransform.ts     # snake_case ↔ camelCase utilities
+│       │   ├── offlineDb.ts / offlineStorage.ts / blobUrlCache.ts
+│       │   ├── localImport.ts / localLibraryStorage.ts / localLibrarySync.ts
+│       │   ├── publishQueue.ts / pushOnline.ts / audioMetadata.ts
+│       │   └── trackEdit.ts / utils.ts
+│       ├── pages/                   # Route components (see Routes)
+│       ├── playback/                # Verified listening tracker + platform playback strategies
+│       ├── App.tsx                  # Root providers and router
+│       ├── main.tsx                 # Entry point
+│       └── index.css                # Global styles & design tokens
+├── server/                          # Express static/Vite server (no API routes)
+├── shared/                          # Zod schemas shared between client & server
+├── script/                          # Build script + GA4 audit/reconciliation scripts
+├── e2e/                             # Playwright analytics suite
+├── docs/
+│   ├── analytics/                   # GA4 measurement spec, privacy, verification, dashboard docs
+│   ├── BACKEND_API_DOCUMENTATION.md
+│   └── ...                          # Feature plans and progress logs
+├── dist/                            # Build output (client -> dist/public, server -> dist/index.cjs)
+├── .env / .env.example / .env.test  # Root env loaded by Vite (envDir)
+├── firebase.json / .firebaserc      # Firebase Hosting config (project: muse-wave)
+└── package.json
 ```
 
 ---
@@ -273,51 +276,49 @@ MuseWave/
 ### Prerequisites
 
 - [Node.js](https://nodejs.org/) >= 20.x
-- npm or yarn
-- A running instance of the [Django REST backend](https://github.com/your-org/musewave-backend) (or access to the hosted API)
+- npm
+- Access to the Django REST backend (hosted at `https://kofficobbin.pythonanywhere.com`, or run the local backend from `../Backend`)
 
 ### Installation
 
 ```bash
-# Clone the repository
-git clone https://github.com/your-org/musewave.git
-cd musewave
-
-# Install dependencies
+git clone <repo-url>
+cd Frontend
 npm install
 ```
 
 ### Configuration
 
-Create a `.env.local` file in the project root (or modify the existing `.env.development`):
+Copy `.env.example` to `.env` in this folder (the `Frontend/` root — Vite `envDir` points here):
 
 ```env
-VITE_API_URL=https://your-django-backend.com
+VITE_API_URL=https://kofficobbin.pythonanywhere.com
 ```
 
-The default points to `https://kofficobbin.pythonanywhere.com` — the hosted Django API.
+Analytics is optional and no-op unless both GA IDs are present. See [Environment Variables](#environment-variables).
 
 ### Development
 
 ```bash
-# Start both the Vite dev server and Express API server
-npm run dev
+# Recommended: Vite dev server only (port 5000)
+npm run dev:client
 
-# Or run them separately:
-npm run dev:client   # Vite dev server only (port 5000)
-npm run dev          # Full stack with Express
+# Or full Express + Vite middleware (POSIX shell syntax for NODE_ENV)
+npm run dev
 ```
 
-The app will be available at `http://localhost:5000`.
+The app is available at `http://localhost:5000`.
 
 ### Production Build
 
 ```bash
-# Build client + bundle server
 npm run build
 
-# Start production server
+# Optional: serve locally with the bundled Express static server
 npm start
+
+# Or deploy to Firebase Hosting
+firebase deploy --only hosting
 ```
 
 ---
@@ -326,84 +327,108 @@ npm start
 
 | Script | Command | Description |
 |--------|---------|-------------|
-| `dev` | `cross-env NODE_ENV=development tsx server/index.ts` | Start full dev server (Express + Vite middleware) |
-| `dev:client` | `vite dev --port 5000` | Start Vite dev server only (standalone frontend) |
-| `build` | `tsx script/build.ts` | Build client (Vite) + bundle server (esbuild) into `dist/` |
-| `start` | `cross-env NODE_ENV=production node dist/index.cjs` | Start production server serving built assets |
-| `check` | `tsc` | Run TypeScript type checking (no emit) |
-| `db:push` | `drizzle-kit push` | Push Drizzle schema to PostgreSQL database |
+| `dev:client` | `vite dev --port 5000` | Start the Vite dev server (standalone frontend) |
+| `dev` | `NODE_ENV=development tsx server/index.ts` | Start Express + Vite middleware (use a POSIX shell, or set `NODE_ENV` manually on Windows) |
+| `build` | `tsx script/build.ts` | Build client to `dist/public` + bundle Express server to `dist/index.cjs` |
+| `start` | `cross-env NODE_ENV=production node dist/index.cjs` | Serve the built SPA through the Express server |
+| `check` | `tsc` | Type-check (currently reports pre-existing errors — see [Known Issues](#known-issues)) |
+| `test` | `vitest run` | Run unit tests (uses `.env.test` with fake analytics IDs) |
+| `test:watch` | `vitest` | Run unit tests in watch mode |
+| `e2e` | `playwright test` | Run all Playwright specs |
+| `e2e:analytics` | `playwright test e2e/analytics.spec.ts` | Run the analytics browser suite |
+| `ga4:audit` | `node script/ga4-audit.mjs` | Read-only GA4 Admin API audit (needs service-account key outside the repo) |
 
 ---
 
 ## Environment Variables
 
+All variables are read from the `Frontend/` root `.env` (Vite `envDir`). Production builds should get these from the build environment, not from a developer's `.env`.
+
 | Variable | Required | Default | Description |
 |----------|----------|---------|-------------|
-| `VITE_API_URL` | Yes | — | Base URL for the Django REST API backend |
-| `DATABASE_URL` | For DB ops | — | PostgreSQL connection string (for Drizzle) |
-| `PORT` | No | `5000` | Port for the Express server |
-| `NODE_ENV` | No | `development` | Environment mode (`development` / `production`) |
+| `VITE_API_URL` | Yes | `https://kofficobbin.pythonanywhere.com` in `.env.example` | Base URL for the Django REST API |
+| `VITE_GA_MEASUREMENT_ID` | No | — | GA4 web-stream measurement ID (`G-…`); also used for the `ga-disable-<ID>` kill switch |
+| `VITE_GTM_CONTAINER_ID` | No | — | GTM web container ID (`GTM-…`); loads the GA4 config + event tags |
+| `VITE_GA_DEBUG` | No | unset | `1` enables verbose client logging + GA4 `debug_mode` (DebugView) |
+| `VITE_GA_ALLOW_DEV` | No | unset | `1` allows analytics outside production builds (only for local Playwright runs; never public previews) |
+| `PORT` | No | `5000` | Port for the bundled Express server (`npm run dev` / `npm start`) |
+
+Without both `VITE_GA_MEASUREMENT_ID` and `VITE_GTM_CONTAINER_ID`, the analytics layer is a complete no-op (no script, no requests, no cookies). Analytics is production-only unless `VITE_GA_ALLOW_DEV=1`.
+
+Test-only IDs live in `.env.test` (`G-TEST000001` / `GTM-TEST0001`) so unit and Playwright runs never depend on real property IDs.
+
+---
+
+## Routes
+
+| Route | Page Component | Description |
+|-------|---------------|-------------|
+| `/` | `Home` | Landing page: featured track, new releases, latest tracks, trending artists, recently played |
+| `/discover` | `Discover` | Browse all tracks with genre filters, sorting, and pagination |
+| `/tracks` | `Tracks` | Manage your uploaded tracks (signed-in) |
+| `/upload` | `Upload` | Track upload form with metadata, visibility, and optional recognition |
+| `/artist/:slug` | `Artist` | Artist profile with stats, latest release, searchable/sortable tracks, albums |
+| `/playlists` | `Playlists` | User playlists + shared-with-me / shared-by-me views |
+| `/playlists/:id` | `PlaylistDetail` | Single playlist with track listing and sharing controls |
+| `/playlists/link/:token` | `SharedPlaylist` | Public shared playlist view (no login required) |
+| `/albums` | `MyAlbums` | Manage your albums (signed-in) |
+| `/albums/:id` | `AlbumDetail` | Album detail with ordered tracks and sharing |
+| `/dashboard` | `Dashboard` | Artist dashboard: track stats, visibility filters, inline toggles, sharing |
+| `/downloads` | `Downloads` | Offline-downloaded tracks, storage usage, and management |
+| `/library` | `Library` | Device-local music library: import, search/sort, local playlists, publish queue |
+| `/library/playlists/:id` | `LocalPlaylistDetail` | Device-local playlist detail |
+| `/verify-email/:uidb64/:token` | `VerifyEmail` | Email verification handler |
+| `/reset-password/:uid/:token` | `ResetPassword` | Password reset form |
+| `/privacy` | `Privacy` | Privacy & analytics page: status, allow/decline/withdraw controls, data map |
+| `*` | `NotFound` | 404 page |
 
 ---
 
 ## Frontend Overview
 
-### Routing (Wouter)
-
-| Route | Page Component | Description |
-|-------|---------------|-------------|
-| `/` | `Home` | Landing page with hero, latest tracks, trending artists |
-| `/discover` | `Discover` | Browse all tracks with sorting, filtering, pagination |
-| `/upload` | `Upload` | Track upload form with metadata |
-| `/artist/:slug` | `Artist` | Artist profile page with stats and tracks |
-| `/playlists` | `Playlists` | User's playlist collection |
-| `/playlists/:id` | `PlaylistDetail` | Single playlist with track listing |
-| `/playlists/link/:token` | `SharedPlaylist` | Shared playlist view (public link) |
-| `/verify-email/:uidb64/:token` | `VerifyEmail` | Email verification handler |
-| `/reset-password/:uid/:token` | `ResetPassword` | Password reset form |
-| `*` | `NotFound` | 404 page |
-
 ### State Management
 
-Three React Context providers wrap the application:
+Providers are nested in `App.tsx`:
 
-1. **AuthContext** (`auth-context.tsx`)
-   - Manages user authentication state
-   - Provides `login()`, `logout()`, `user`, `isAuthenticated`
-   - Persists JWT tokens in `localStorage`
-   - Loads user profile from the API on app mount
-
-2. **PlayerContext** (`player-context.tsx`)
-   - Manages the active track, playback state, and queue
-   - Provides `setActive()`, `setQueue()`, `insertNext()`, `playNext()`, `playPrev()`
-   - Supports playlists queueing with next/previous navigation
-
-3. **PlaylistContext** (`playlist-context.tsx`)
-   - Manages user playlists and the currently viewed playlist
-   - Provides CRUD operations: `fetchPlaylists()`, `createPlaylist()`, `deletePlaylist()`, `renamePlaylist()`
-   - Track management: `addSongToPlaylist()`, `removeSongFromPlaylist()`
-   - Sharing: `sharePlaylistWithUser()`, `fetchPlaylistByLink()`
-
-### UI Components
-
-The app uses a comprehensive set of **shadcn/ui** components built on **Radix UI** primitives:
-
-- **Layout**: Sidebar, Sheet, Resizable panels, Scroll area
-- **Input**: Input, Textarea, Select, Checkbox, Radio group, Switch, Input OTP
-- **Feedback**: Toast (Sonner), Alert dialog, Dialog, Progress, Skeleton, Spinner
-- **Navigation**: Tabs, Navigation menu, Menubar, Breadcrumb, Pagination
-- **Data Display**: Table, Card, Avatar, Badge, Separator, Tooltip
-- **Overlays**: Popover, Dropdown menu, Context menu, Hover card, Command (cmd+k)
-- **Media**: Carousel, Aspect ratio
+1. **AnalyticsProvider** — boots the consent-gated analytics client and emits SPA `page_view` events on route changes.
+2. **AuthContext** (`auth-context.tsx`) — login/signup/logout, user profile, JWT tokens in `localStorage`, token refresh and session restoration.
+3. **PlayerContext** (`player-context.tsx`) — active track, playback state, queue, next/previous, insert-next, offline-aware playback.
+4. **PlaylistContext** (`playlist-context.tsx`) — playlist CRUD, track add/remove/reorder, direct shares and link sharing.
+5. **OfflineProvider** (`offline-context.tsx`) — downloaded tracks in IndexedDB, download progress, storage quota, online/offline state, reorder/remove.
+6. **LocalLibraryProvider** (`local-library-context.tsx`) — device-local track import, metadata, local playlists, publish queue.
 
 ### Custom Components
 
-- **PlayerBar** — Fixed-bottom audio player with play/pause, seek bar, track info, volume, and full-screen toggle
-- **PlayScreen** — Full-screen immersive player with album art, seekable waveform/progress, lyrics display, like/download/share
-- **TrackCard** — Reusable card used across Home, Discover, and Artist pages with play, menu, and add-to-playlist actions
-- **BottomNav** — Mobile bottom navigation bar (Home, Discover, Upload, Account)
-- **LoginModal** — Authentication dialog with login/signup forms
-- **LyricsEditor** — Tiptap-based rich text editor for track lyrics
+- **PlayerBar** — fixed bottom player with play/pause, seek, queue, volume, like/download/share, and verified-listening tracking
+- **PlayScreen** — full-screen player with album art, lyrics, seek/volume, and actions
+- **TrackCard** — reusable track card (play, menu, visibility badge, add to playlist)
+- **BottomNav / SidebarNav** — responsive navigation (mobile bottom bar + account sheet, desktop sidebar)
+- **NotificationBell** — in-app notifications with unread count
+- **AnalyticsConsentBanner** — consent prompt rendered globally; links to `/privacy`
+- **Library components** — import drop zone/button, progress list, local track rows, local playlist dialogs, publish queue panel, push dialogs
+- **LyricsEditor** — Tiptap rich-text lyrics editor
+- **SearchFilter**, **QueueSheet**, **RecentlyPlayed**, **FeaturedSection**, **NewReleasesCarousel**
+
+---
+
+## Local Library, Offline & PWA
+
+### Offline downloads
+- Save a remote track's audio and cover into IndexedDB from the player/action menus.
+- `/downloads` shows saved tracks, storage used vs quota, and allows reorder/remove/clear.
+- Audio plays from cached blobs (`blobUrlCache`) when offline.
+- The nav shows an offline indicator; API-backed pages still require connectivity.
+
+### Local library
+- Import audio files directly from the device; tags/cover/duration are read locally with `music-metadata`.
+- Everything stays in the browser (`offlineDb` + `localLibraryStorage`).
+- Create device-local playlists, edit metadata, search/sort, and play through the shared player.
+- Publish imported tracks to MuseWave with a resumable publish queue (`publishQueue`, `pushOnline`, `PushDialog`).
+
+### PWA
+- `client/public/manifest.json` + `client/public/sw.js`
+- Service worker registration and update-on-load logic live in `client/index.html`
+- iOS/Android meta tags and standalone display metadata are configured
 
 ---
 
@@ -411,137 +436,163 @@ The app uses a comprehensive set of **shadcn/ui** components built on **Radix UI
 
 ### Client Architecture
 
-The API client is built in `client/src/lib/queryClient.ts` with these features:
+The API client lives in `client/src/lib/queryClient.ts`:
 
-- **Automatic case conversion**: Request bodies are converted from `camelCase` → `snake_case` before sending. Response bodies are converted from `snake_case` → `camelCase` on receipt.
-- **JWT token injection**: The `accessToken` from `localStorage` is automatically attached as a `Bearer` token in the `Authorization` header.
-- **Automatic 401 retry**: If a request returns 401, the client attempts a silent token refresh using the stored `refreshToken`. If successful, it retries the original request. If the refresh fails, all tokens are cleared.
-- **Error normalization**: Server errors are parsed for meaningful messages (`error`, `detail`, `message` fields) and thrown as typed errors with `status` codes.
+- **Automatic case conversion**: `camelCase` request bodies → `snake_case`; `snake_case` responses → `camelCase`.
+- **JWT injection**: `accessToken` from `localStorage` is sent as `Authorization: Bearer <token>`.
+- **Automatic 401 retry**: on a 401, the client attempts a silent refresh via `/api/users/refresh` and retries once; failed refresh clears tokens.
+- **Error normalization**: parses `error` / `detail` / `message` fields and throws typed errors with status codes.
 
 ### Key API Endpoints
 
-All endpoints documented in the internal `BACKEND_API_DOCUMENTATION.md`. The API config is centralized in `client/src/lib/apiConfig.ts`:
+All endpoints are documented in [`docs/BACKEND_API_DOCUMENTATION.md`](docs/BACKEND_API_DOCUMENTATION.md) and [`../Backend/docs/API_ENDPOINTS.md`](../Backend/docs/API_ENDPOINTS.md). Endpoint builders live in `client/src/lib/apiConfig.ts`.
 
-| Category | Endpoints |
-|----------|-----------|
-| **Auth** | `POST /api/users/login`, `POST /api/users/logout`, `POST /api/users/refresh` |
-| **Users** | `GET /api/users/:id`, `PATCH /api/users/:id`, `GET /api/users/username/:username` |
-| **Tracks** | `GET /api/tracks`, `POST /api/tracks`, `GET /api/tracks/:id/stream/`, `GET /api/tracks/:id/download/` |
-| **Albums** | `POST /api/albums`, `GET /api/albums/:id`, `PATCH /api/albums/:id/update` |
-| **Playlists** | `GET /api/playlists`, `POST /api/playlists`, `POST /api/playlists/:id/add-track` |
-| **Social** | `POST /api/tracks/:id/like`, `POST /api/users/:id/follow` |
-| **Search** | `GET /api/search?q=...` |
-| **Analytics** | `GET /api/users/:id/stats`, `GET /api/tracks/:id/stats` |
+| Category | Examples |
+|----------|----------|
+| **Auth** | `POST /api/users/login`, `POST /api/users/logout`, `POST /api/users/refresh`, `GET /api/users/verify-token` |
+| **Users** | `POST /api/users/create`, `GET /api/users/:id`, `PATCH /api/users/:id/update`, `GET /api/users/username/:username` |
+| **Tracks** | `GET /api/tracks`, `POST /api/tracks/create`, `PATCH /api/tracks/:id`, `GET /api/tracks/:id/stream/`, `GET /api/tracks/:id/download/` |
+| **Track sharing** | `GET/POST /api/tracks/:id/shares`, `DELETE /api/tracks/:id/shares/:shareId`, `GET /api/tracks/shared-with-me`, `shared-by-me` |
+| **Playback** | `POST /api/tracks/:id/play`, `POST /api/tracks/:id/like`, `DELETE /api/tracks/:id/like`, `POST /api/tracks/:id/download` |
+| **Albums** | `POST /api/albums`, `GET/PATCH/DELETE /api/albums/:id…`, `PATCH /api/albums/:id/reorder`, album share endpoints |
+| **Playlists** | `GET/POST /api/playlists`, `POST /api/playlists/:id/add-track`, `remove-track`, `reorder`, share/link endpoints |
+| **Social** | `POST/DELETE /api/users/:id/follow`, `GET /api/users/:id/followers`, `GET /api/users/:id/following` |
+| **Notifications** | `GET /api/notifications`, `GET /api/notifications/unread-count`, `POST /api/notifications/:id/read`, `POST /api/notifications/mark-all-read` |
+| **Discover** | `GET /api/search?q=...`, `GET /api/artists`, `GET /api/artists/trending`, `GET /api/genres`, `GET /api/featured-tracks` |
+| **Stats** | `GET /api/users/:id/stats`, `GET /api/tracks/:id/stats` |
+
+### Offline queue for analytics
+- Analytics events are queued while offline (max 50, 24h TTL) and flushed on reconnect.
+- Analytics failures (e.g., ad blockers) never break the app.
 
 ---
 
 ## Authentication
 
-MuseWave uses **JWT (JSON Web Tokens)** for authentication via the Django REST backend.
+MuseWave uses **JWT** authentication via the Django REST backend.
 
-### Auth Flow
-
-1. **Login**: User submits email/username + password → backend returns `access` + `refresh` tokens + user data
-2. **Token Storage**: Tokens and `userId` are stored in `localStorage`
-3. **Authenticated Requests**: The `apiRequestJson` function injects the `accessToken` as a `Bearer` token in every request
-4. **Token Refresh**: When a request returns `401`, the client automatically calls `/api/users/refresh` with the stored `refreshToken` to obtain new tokens
-5. **Session Restoration**: On page reload, if tokens exist in `localStorage`, the auth context fetches the user profile to restore the session
-6. **Logout**: Clears tokens from `localStorage` and calls the backend logout endpoint
+1. **Login**: email/username + password → backend returns `access` + `refresh` tokens + user data
+2. **Storage**: tokens and `userId` stored in `localStorage`
+3. **Authenticated requests**: `Authorization: Bearer <accessToken>` injected by `apiRequestJson`
+4. **Refresh**: automatic refresh via `/api/users/refresh` on 401 (refresh rotation + blacklist on the backend)
+5. **Session restoration**: on reload, existing tokens trigger a profile fetch
+6. **Logout**: clears tokens and calls the backend logout endpoint
 
 ### Pages
-
-- **Login**: Via `LoginModal` component (dialog overlay on any page)
-- **Sign Up**: Via `LoginModal` (tab-based — login/register in the same dialog)
-- **Email Verification**: `GET /api/users/verify-email/:uidb64/:token/` — handled by `VerifyEmail` page
-- **Password Reset**: `POST /api/users/password/reset` → email → `POST /api/users/password/reset/confirm` — handled by `ResetPassword` page
+- **Login / Sign up**: `LoginModal` dialog (tabs for login/register)
+- **Email verification**: `/verify-email/:uidb64/:token`
+- **Password reset**: `/reset-password/:uid/:token` (request → email → confirm)
+- **Privacy & analytics**: `/privacy`
 
 ---
 
-## Music Player
+## Music Player & Play Measurement
 
 ### Player Bar (`PlayerBar.tsx`)
-
-The persistent bottom player bar is always visible when a track is selected:
-
-- **Track info**: Album art thumbnail, title, artist
-- **Controls**: Play/pause, skip forward, skip backward
-- **Seek bar**: Draggable progress bar with time display
-- **Volume**: Slider control
-- **Actions**: Like (heart), download, share, support artist
-- **Expand**: Opens full-screen PlayScreen
+- Track info, play/pause, next/previous, seek bar, volume, like/download/share, queue sheet, expand to PlayScreen
+- Handles media `playing` events to arm a playback instance and `timeupdate` to credit verified listening
 
 ### Play Screen (`PlayScreen.tsx`)
+- Large art, progress/seek, playback controls, lyrics (sanitized HTML via DOMPurify), volume, actions, keyboard shortcuts
 
-An immersive full-screen player dialog:
+### Queue Management (`player-context.tsx`)
+- `setQueue(tracks, startIndex)`, `insertNext(track)`, `playNext()`, `playPrev()`, `hasNext`, `hasPrev`
 
-- **Large album art** with gradient background
-- **Seek bar** with current/total time
-- **Playback controls**: Play/pause, skip, rewind 10s, forward 10s
-- **Lyrics display**: Scrollable, sanitized HTML lyrics via DOMPurify
-- **Volume slider** with mute toggle
-- **Actions**: Like, download, share, view artist page
-- **Keyboard shortcuts**: Space (play/pause), arrows (seek)
-
-### Queue Management
-
-The `PlayerContext` manages a track queue:
-
-- `setQueue(tracks, startIndex)` — Load a list of tracks starting at a given index
-- `insertNext(track)` — Insert a track to play after the current one
-- `playNext()` / `playPrev()` — Navigate the queue
-- `hasNext` / `hasPrev` — Computed flags for UI state
+### Verified listening (`playback/playSession.ts` + `PlayerBar.tsx`)
+- A playback instance is armed on `playing`; `PlaySessionTracker` credits only media-clock deltas consistent with wall time (seeks/pauses are ignored; loop/repeat mints a new instance)
+- Qualification threshold: **30s**, or **half the track duration** for tracks ≤60s
+- On qualification the client emits `track_qualified_stream` and `POST /api/tracks/:id/play` with `clientPlayId`; on switch/end/pagehide/unmount it re-sends the same `clientPlayId` to finalize listening time
+- Result: one backend `Play` row per qualified playback instance (repeat listening counted separately), upserted as `201` create → `200` update
 
 ---
 
-## Playlists
+## Playlists, Albums & Sharing
 
-The playlist system supports full CRUD with collaborative sharing:
+- **Playlists**: create/rename/delete, add/remove/reorder tracks, direct user shares (`view` / `edit`), public/private link tokens, shared-with-me and shared-by-me tabs
+- **Albums**: create/manage albums, ordered track listing, share albums with users (`view` / `edit`), shared-by-me/shared-with-me
+- **Tracks**: public/private visibility, private tracks shareable with specific users, owner-only edit/delete
+- **Private content rules**: private tracks are hidden from discovery/search and only accessible to owners and explicitly shared users; playlists respect these rules for link/public access
 
-### Features
-- **Create**: Name + optional description via `CreatePlaylistModal`
-- **Read**: List view (`/playlists`) and detail view (`/playlists/:id`) with track listing
-- **Update**: Rename and change description via `RenamePlaylistModal`
-- **Delete**: With confirmation dialog
-- **Add Tracks**: From any `TrackCard` via the `AddToPlaylistButton` dropdown
-- **Remove Tracks**: From playlist detail view
-- **Share**: Share with specific users (view/edit permissions) or generate a shareable link
+---
 
-### Sharing
-- **User shares**: Grant `view` or `edit` permissions to specific users
-- **Link sharing**: Generate a public token link for anyone to view
-- **Shared playlists**: Accessible at `/playlists/link/:token` — no login required
-- **Shared with me**: View playlists others have shared with you
+## Analytics
+
+MuseWave has two analytics layers:
+
+### 1. Creator statistics (backend)
+- Artist profile and dashboard metrics (plays, likes, downloads, followers, monthly listeners, track-level stats) come from the Django API.
+
+### 2. Product analytics (GA4 via GTM)
+- **Strict opt-in**: no GTM/GA4 script, request, or cookie before the user clicks **Allow analytics**; declining keeps everything blocked across reloads; withdrawing on `/privacy` sets the kill switch, clears `_ga*` cookies, and stops hits
+- **Flow**: plain `dataLayer` events → GTM container `GTM-T3DZB93N` (config tag `send_page_view=false`) → GA4 `G-M68ZW4NXEG`
+- **Events**: `page_view` on every SPA route, `search`, `sign_up`, `login`, `logout`, `track_play`, `track_skip`, `track_qualified_stream`, `track_complete`, `listen_time`, likes, playlist actions, shares, downloads, uploads, etc.
+- **PII scrubbing**: identity/credential/special-category keys are dropped; email/phone redacted in free text; URLs stripped to UTM parameters; dynamic route segments normalized
+- **Traffic tagging**: `mw_traffic` (`external` / `internal` / `test`) on every app event
+- **Debugging**: `window.__mwAnalytics` and `?ga_debug=1`
+
+**Current status (reviewed 2026-12-24):** live and verified on production through 2026-12-17 (latest evidence), with no analytics code changes since commit `f2f7f08`. Consent gating, GTM container Version 2, GA4 Realtime receipt, property settings, and 1:1 GA qualified-stream ↔ backend `Play` parity all pass. Strict GA4 readiness remains **NO-GO** only for owner-dependent items: BigQuery export (billing + location + link), a ≥50-stream production cohort for ±2% parity, CDN/server visit logs, mobile device verification, legal/privacy sign-off, and rate limiting on the public play endpoint.
+
+Full documentation:
+- [`docs/analytics/README.md`](docs/analytics/README.md) — overview, go/no-go table, defects, evidence summary
+- [`docs/analytics/GA4_MEASUREMENT_SPEC.md`](docs/analytics/GA4_MEASUREMENT_SPEC.md) — event/parameter contract
+- [`docs/analytics/PRIVACY.md`](docs/analytics/PRIVACY.md) — data map and open legal questions
+- [`docs/analytics/VERIFICATION_REPORT.md`](docs/analytics/VERIFICATION_REPORT.md) — executed vs unverified evidence
+- [`docs/analytics/OWNER_ACTIONS_2026-12-15.md`](docs/analytics/OWNER_ACTIONS_2026-12-15.md) — remaining owner steps
+- [`docs/analytics/DASHBOARD.md`](docs/analytics/DASHBOARD.md) — reporting spec
+
+---
+
+## Testing
+
+```bash
+# Unit tests (Vitest, 9 files; uses fake GA IDs from .env.test)
+npm test
+
+# Analytics browser suite (uses fake IDs by default)
+npx playwright test e2e/analytics.spec.ts --reporter=list
+
+# Real-property smoke (optional; uses the real GA4/GTM IDs)
+# $env:E2E_GA_ID='G-M68ZW4NXEG'; $env:E2E_GTM_ID='GTM-T3DZB93N'
+npx playwright test e2e/analytics.spec.ts -g "real property" --reporter=list
+```
+
+**Coverage (last recorded run 2026-12-17):**
+- **92 unit tests across 9 files**: analytics consent/client/sanitizer, URL/path normalization, playback tracker (`playSession`), local audio metadata/import/storage/adapter, publish queue/online push, track edit
+- **Playwright analytics suite**: 11 passed, 2 skipped by default (real-property smoke requires `E2E_GA_ID` + `E2E_GTM_ID`; playback spec requires `E2E_TRACK_URL`). Covers pre-consent network silence, decline + reload, accept → GTM, withdraw + cookie clear, SPA views, search/PII, offline queue, ad-blocker resilience.
+
+Development notes:
+- The Playwright suite runs against the local dev server (`playwright.config.ts`); see that file for base URL/port.
+- Test accounts or a real track URL are needed for playback/login flows.
+
+---
+
+## Known Issues
+
+- `npm run check` currently exits 1 due to **7 pre-existing TypeScript errors** in `client/src/pages/artist.tsx` (2), `dashboard.tsx` (3, missing `SortKey`), and `verify-email.tsx` (2). The Vite build still succeeds because esbuild does not type-check; analytics/local-library files are clean.
+- GA4 strict-readiness owner items remain open (BigQuery, ≥50-stream cohort, CDN logs, mobile, legal) — see [Analytics](#analytics).
+- The public anonymous play endpoint has no rate limiting yet, so `Track.plays` can be inflated by abusive clients.
+- `npm run dev` uses POSIX `NODE_ENV=...` syntax; on Windows use `npm run dev:client` or set `NODE_ENV=development` manually.
 
 ---
 
 ## Deployment
 
-### Production Build
-
-The `build` script (`script/build.ts`) uses a two-step process:
-
-1. **Client**: Built with Vite → outputs to `dist/public/`
-2. **Server**: Bundled with esbuild → outputs `dist/index.cjs`
-
-The bundled server includes only an allow-list of dependencies (express, drizzle-orm, passport, etc.) while externalizing the rest.
-
-### Hosting
-
-The app is designed to be deployed anywhere Node.js runs:
+### Firebase Hosting (primary)
+- Project: `muse-wave` (`firebase.json` → public dir `dist/public`, SPA rewrite `**` → `/index.html`)
+- Build with production env vars (`VITE_API_URL`, `VITE_GA_MEASUREMENT_ID`, `VITE_GTM_CONTAINER_ID`) supplied by the build environment — do not commit real values
+- Deploy:
 
 ```bash
-# Build
 npm run build
-
-# Start
-NODE_ENV=production node dist/index.cjs
+firebase deploy --only hosting
 ```
 
-The Express server serves the static files from `dist/public/` in production mode. For the Django backend, update `VITE_API_URL` in your environment variables.
-
-### Firebase
-
-The project includes Firebase hosting configuration (`.firebaserc`, `firebase.json`) for deploying the static frontend to Firebase Hosting.
+### Node / Express (alternative)
+```bash
+npm run build
+NODE_ENV=production node dist/index.cjs
+```
+The Express server serves `dist/public` with SPA fallback on `PORT` (default 5000).
 
 ---
 
@@ -559,7 +610,8 @@ The project includes Firebase hosting configuration (`.firebaserc`, `firebase.js
 - Use Zod schemas from `shared/schema.ts` for type definitions
 - Keep components focused with single responsibility
 - Use the existing Context providers for cross-cutting state
-- Add tests for new features
+- Add tests for new features (Vitest for logic, Playwright for analytics)
+- Preserve strict analytics consent: no Google requests before opt-in
 - Ensure mobile responsiveness for UI changes
 
 ---
@@ -573,8 +625,8 @@ This project is licensed under the MIT License — see the [LICENSE](LICENSE) fi
 ## Acknowledgments
 
 - Built with [shadcn/ui](https://ui.shadcn.com/) components
-- Audio handling via [Django REST Framework](https://www.django-rest-framework.org/)
-- Deployed on [PythonAnywhere](https://www.pythonanywhere.com/)
+- Audio streaming via the Django REST backend
+- Deployed on [Firebase Hosting](https://firebase.google.com/docs/hosting)
 - Icons by [Lucide](https://lucide.dev/) and [React Icons](https://react-icons.github.io/react-icons/)
 - Fonts: [Inter](https://rsms.me/inter/) + [Space Grotesk](https://fonts.google.com/specimen/Space+Grotesk)
 
