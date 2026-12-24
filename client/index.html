@@ -54,7 +54,7 @@
           navigator.serviceWorker.register('/sw.js', { scope: '/', updateViaCache: 'none' })
             .then(function (reg) {
               // Check for updates every time the page loads
-              reg.update();
+              reg.update().catch(function () {});
             })
             .catch(function (err) {
               console.warn('[MuseWave] Service worker registration failed:', err);

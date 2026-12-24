@@ -1114,13 +1114,13 @@ Content-Type: application/json
 
 ### Download
 - References: `user` (optional), `track`
-- Metadata: `ip_address`, `user_agent`
+- Legacy metadata: `ip_address`, `user_agent` (nullable; omitted on new rows unless `STORE_CLIENT_IP_UA=True`; not exposed by serializers)
 - Timestamp: `created_at`
 
 ### Play
 - References: `user` (optional), `track`
-- Data: `duration`, `completed`
-- Metadata: `ip_address`, `user_agent`
+- Data: `duration`, `completed`, verified listening fields (`client_play_id`, `listened_seconds`, `position_seconds`, `play_instance`, `source`, `completed_at`)
+- Legacy metadata: `ip_address`, `user_agent` (nullable; omitted on new rows unless `STORE_CLIENT_IP_UA=True`; not exposed by serializers)
 - Timestamp: `created_at`
 
 ### Follow

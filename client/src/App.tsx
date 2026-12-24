@@ -14,6 +14,8 @@ import PlayerBar from "@/components/PlayerBar";
 import BottomNav from "@/components/BottomNav";
 import { AnalyticsProvider } from "@/components/AnalyticsProvider";
 import { AnalyticsConsentBanner } from "@/components/AnalyticsConsentBanner";
+import { AppUpdateBanner } from "@/components/AppUpdateBanner";
+import { PWAUpdateProvider } from "@/contexts/pwa-update-context";
 import NotFound from "@/pages/not-found";
 import Home from "@/pages/home";
 import Downloads from "@/pages/downloads";
@@ -73,6 +75,7 @@ function Router() {
 function App() {
   return (
     <QueryClientProvider client={queryClient}>
+      <PWAUpdateProvider>
       <AnalyticsProvider>
       <AuthProvider>
         <PlayerProvider>
@@ -94,6 +97,7 @@ function App() {
                   {/* Global overlays — rendered above all pages */}
                   <BottomNav />
                   <PlayerBar />
+                  <AppUpdateBanner />
                   <AnalyticsConsentBanner />
                 </TooltipProvider>
               </LocalLibraryProvider>
@@ -102,6 +106,7 @@ function App() {
         </PlayerProvider>
       </AuthProvider>
       </AnalyticsProvider>
+      </PWAUpdateProvider>
     </QueryClientProvider>
   );
 }

@@ -1,12 +1,12 @@
 # MuseWave — GA4 readiness audit & verification
 
-**Last reviewed:** 2026-12-24 (no analytics code or evidence changes since commit `f2f7f08`, 2026-12-17)
+**Last reviewed:** 2026-12-24 (first-party aggregate measurement added; GA4 live evidence remains through 2026-12-17)
 **Initial audit date:** 2026-12-13  
 **Scope:** web app (React SPA + PWA), free MVP (no payments/subscriptions), global audience, strict opt-in consent everywhere.  
 **Backend:** separate Django API (`https://kofficobbin.pythonanywhere.com`; source in `Backend/`), not hosted by this frontend.  
 **Hosting:** Firebase Hosting project `muse-wave` (`muse-wave.web.app`), SPA rewrite to `/index.html`.
 
-> **Current status summary (2026-12-24):** Production analytics is **live and verified** through 2026-12-17: consent gate, GTM container `GTM-T3DZB93N` Version 2, GA4 stream `G-M68ZW4NXEG`, Admin API settings, Realtime receipt, and 1:1 GA qualified-stream ↔ backend `Play` parity all pass. The overall verdict is still **NO-GO for strict GA4 readiness** only because owner-dependent items remain open: BigQuery export/billing, a ≥50-stream production cohort for ±2% parity, visits vs CDN/server logs, mobile device verification, legal/privacy sign-off, and rate limiting on the public play endpoint. Details and evidence are below and in [`OWNER_ACTIONS_2026-12-15.md`](./OWNER_ACTIONS_2026-12-15.md).
+> **Current status summary (2026-12-24):** Production GA4 is **live and verified** through 2026-12-17: consent gate, GTM container `GTM-T3DZB93N` Version 2, GA4 stream `G-M68ZW4NXEG`, Admin API settings, Realtime receipt, and 1:1 GA qualified-stream ↔ backend `Play` parity all pass. **Complementary first-party measurement was implemented 2026-12-24:** anonymous daily API route counters cover all visitors (including decliners), new `Play`/`Download` rows omit raw IP/UA by default, legacy IP/UA can be scrubbed with `manage.py scrub_client_metadata`, and `/privacy` separates always-on service data from optional GA4. GA4 remains strictly opt-in and is treated as **partial** (consented acquisition/geo/device/page/search/funnel only); see [`FIRST_PARTY_MEASUREMENT.md`](./FIRST_PARTY_MEASUREMENT.md). The overall GA4 verdict is still **NO-GO for strict GA4 readiness** only because owner-dependent items remain open: BigQuery export/billing, a ≥50-stream production cohort for ±2% parity, visits vs CDN/server logs, mobile device verification, legal/LIA sign-off, and rate limiting on the public play endpoint. Details and evidence are below and in [`OWNER_ACTIONS_2026-12-15.md`](./OWNER_ACTIONS_2026-12-15.md).
 
 > **2026-12-13 update (local execution):** The GA4 property was audited through the Admin API after enabling it: Google Signals **disabled**, retention **14 months**, enhanced measurement reported **off** (later contradicted by the 2026-12-16 live automatic `page_view`), **11 custom dimensions + 4 custom metrics** registered, and the **8 required key events** created. Two UI-created accounts were reconciled against a local Django DB; both produced `sign_up` and `track_qualified_stream`, but only the account that switched tracks after the 30s threshold produced a backend `Play` row. BigQuery export, sessions-vs-CDN, mobile, and legal decisions remain blocked. Full evidence: [`LOCAL_RECONCILIATION_2026-12-13.md`](./LOCAL_RECONCILIATION_2026-12-13.md).
 >
@@ -26,7 +26,9 @@
 | 4. Engagement (sign-up, login, search, play, skip, qualified stream, like, playlist, share, listening time, retention) | **PASS for live 1:1 receipt; cohort ±2% pending** | Live run: `page_view`, `search`, `track_play`, `track_qualified_stream` (30s) and `listen_time` all reached GA4 Realtime with params; 1 qualified stream = 1 backend `Play`, `Track.plays +1`; wire and GA4 delta match 1:1. | Repeat for a ≥50-stream cohort and compare against backend/BigQuery; sign-up/login/like/playlist flows still need staging accounts. |
 | Privacy check | **CONDITIONAL PASS (client + property) / legal open** | Verified live: 0 Google requests/`_ga` cookies before consent, after decline (Playwright) and after withdrawal; Signals off, 14-month retention, enhanced measurement off, 11 custom dimensions + 4 metrics active (`mw_traffic`), GTM auto-events + user-provided data off. | Add consent receipts + deletion runbook; lawyer review; no BigQuery link yet. |
 
-**Do not treat GA4 reports as proof.** The only acceptable evidence chain is: captured network/SDK payload → BigQuery export → backend records/logs. GA4 UI is a reporting layer.
+**Do not treat GA4 reports as proof.** The only acceptable evidence chain for GA4 is: captured network/SDK payload → BigQuery export → backend records/logs. GA4 UI is a reporting layer.
+
+**Primary measurement split (2026-12-24):** backend service/creator records and anonymous daily aggregate counters are the primary engagement source for **all** visitors; GA4 is optional and partial (acquisition, geography, device, page paths, search terms, funnels where consented). Details, data map and draft LIA: [`FIRST_PARTY_MEASUREMENT.md`](./FIRST_PARTY_MEASUREMENT.md) and [`PRIVACY.md`](./PRIVACY.md).
 
 ## What already exists vs what must be created
 
@@ -35,6 +37,7 @@
 - Django API endpoints and play recording (`POST /api/tracks/:id/play` with `duration`, `completed`) documented in `docs/BACKEND_API_DOCUMENTATION.md`.
 - Sign-up/login inside `LoginModal`, client-side search on home/discover, HTMLAudioElement playback, likes, playlists, sharing, downloads/offline library, upload/publish.
 - **New** consent-gated analytics layer (`client/src/lib/analytics/*`), banner, `/privacy` page, Playwright suite, unit tests (details below).
+- **New (2026-12-24)** first-party privacy-preserving measurement in the backend: anonymous `DailyUsageMetric` daily API route/method counters, staff-only `/api/usage/summary`, default IP/UA omission on new Play/Download rows (legacy scrub command), and `/privacy` copy separating service data from optional GA4.
 - **New** GA4 web stream **“MuseWave Web - Production”** (`G-M68ZW4NXEG`, stream ID `16534214891`) for `https://muse-wave.web.app`.
 
 ### Must be created / completed (blocking)
@@ -87,7 +90,7 @@ It prints JSON for: property details, web streams, enhanced-measurement toggles,
 - Debug API `window.__mwAnalytics` (state, events, consent controls) and `?ga_debug=1` → DebugView (passed to GTM via `debug_mode`).
 - Analytics disabled in dev/build unless `VITE_GA_ALLOW_DEV=1`; requires valid-looking `G-…` and `GTM-…` IDs.
 
-See `GA4_MEASUREMENT_SPEC.md` for events/params/settings, `PRIVACY.md` for the data map and lawyer flags, `VERIFICATION_REPORT.md` for evidence/unverified items, `DASHBOARD.md` for the reporting spec.
+See `GA4_MEASUREMENT_SPEC.md` for events/params/settings, `FIRST_PARTY_MEASUREMENT.md` for the backend counters/IP-UA minimization model and draft LIA, `PRIVACY.md` for the data map and lawyer flags, `VERIFICATION_REPORT.md` for evidence/unverified items, `DASHBOARD.md` for the reporting spec.
 
 ## Defects ranked by impact
 
@@ -99,7 +102,7 @@ See `GA4_MEASUREMENT_SPEC.md` for events/params/settings, `PRIVACY.md` for the d
 | 4 | **P1** | Firebase Hosting exposes no per-request/CDN access logs. | “GA sessions vs CDN logs ±10%” is impossible today. Add Cloudflare/proxy or a backend request log; otherwise use API request counts as a lower bound only. |
 | 5 | **FIXED 2026-12-17** | Admin API re-audit: Signals **off**, retention **14 months**, enhanced measurement **off**, 11 custom dimensions + 4 metrics active (`mw_traffic` present, `traffic_type` archived). GTM config tag sets `send_page_view=false`; auto-event detection and user-provided data are off; live run had one tagged `page_view` and zero untagged page-views. | Legacy `purchase` key event is a non-deletable GA4 default; no app/GTM ecommerce/payment tracking exists. |
 | 6 | **P1** | Consent decision lives only in `localStorage`; no server-side consent receipt. | Weak proof of consent; cannot demonstrate who consented when. Add an append-only consent log. |
-| 7 | **P1** | Decliners/withdrawers produce no data at all and no server-side counter. | Total visits and opt-in rate cannot be measured; GA underestimates traffic. Needs server-side counter (privacy-preserving). |
+| 7 | **MITIGATED 2026-12-24** | Backend now records anonymous daily aggregate API route/method counts for all visitors (including decliners) in `DailyUsageMetric`; no user IDs, IP, UA, content IDs, bodies or query strings are stored. Staff read via `GET /api/usage/summary`; admin is read-only. | Server-side API/operational usage and play/download creator stats are now measurable without analytics consent. Still not a CDN visit log (defect 4) and does not capture client-only interactions; rate limiting and legal/LIA sign-off remain open. |
 | 8 | **P2** | `track_skip` fires on every next/previous, including after >30s or completion. | Skip rate inflated unless filtered by `played_seconds < 30`; define in dashboard. |
 | 9 | **P2** | Offline/background: queue is bounded (50/24h); iOS/Android may suspend JS while audio plays in background. | Under-counted `listen_time`/qualified streams and lost events after long offline sessions. |
 | 10 | **P2** | Not instrumented: `playback_error`, follow/unfollow, email verification, PWA install. | Engagement gaps; listed in spec for a follow-up. |
@@ -112,7 +115,7 @@ See `GA4_MEASUREMENT_SPEC.md` for events/params/settings, `PRIVACY.md` for the d
 ## What GA4 cannot tell you
 
 - **Unique people.** It counts browser/client IDs, not humans. Same person on phone + laptop = 2 users; clearing cookies or Safari ITP = new user.
-- **Anyone who declined.** By design they are invisible; with Google signals off there is no modeling to fill the gap.
+- **Anyone who declined.** Invisible in GA4 by design; backend aggregate counters and service/creator records now measure API usage and plays for all visitors, but GA4 cannot report on decliners' geography, pages, search or funnels.
 - **Identity.** No names, emails, usernames or account IDs are sent. No cross-device or logged-in vs anonymous stitching.
 - **Precise location.** City-level IP geolocation; VPNs/proxies distort it.
 - **Offline behaviour.** No hits while offline; only queued events (≤24h) survive. Background listening time is approximate.
@@ -144,6 +147,7 @@ See `GA4_MEASUREMENT_SPEC.md` for events/params/settings, `PRIVACY.md` for the d
 | Search debounce + PII | **Pass** — one event, term redacted |
 | Internal/test tagging | **Pass (wire + custom dimension)** — `ep.mw_traffic=test` on all app events; page-view tag coverage pass (no untagged page_view in live run) |
 | Standard report params | **Pass for registered defs** — Data API standard report showed populated `mw_traffic`, `track_id`, `reason`, `played_seconds`, `threshold_seconds`, `seconds` for earlier external events; latest test-tagged run is verified on wire + Realtime (standard processing delayed). |
-| Remaining UNVERIFIED | ±2% over ≥50 streams; visits vs CDN/server logs; mobile script; BigQuery export (billing off); legal/privacy/consent receipts/deletion; rate limiting on public play endpoint; live location spot-check. |
+| First-party aggregate measurement — 2026-12-24 | **PASS locally** — backend `manage.py check` clean; migration `0013_dailyusagemetric` applied locally; 9 Django tests pass (metadata default-off, serializers omit IP/UA, aggregate increments, middleware route counting, ignored polling endpoints, staff-only summary/date validation); legacy scrub run locally (8 Play rows cleared, 0 Download rows; dry-run now 0). Production still needs deploy + scrub command + monitoring. |
+| Remaining UNVERIFIED | ±2% over ≥50 streams; visits vs CDN/server logs; mobile script; BigQuery export (billing off); legal/LIA/consent receipts/deletion; rate limiting on public play endpoint; live location spot-check; production first-party deploy/scrub. |
 
 Full detail and the manual mobile script: `VERIFICATION_REPORT.md`.

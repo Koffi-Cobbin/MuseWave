@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { LoginModal } from "@/components/LoginModal";
 import { useAuth } from "@/contexts/auth-context";
 import { useOffline } from "@/contexts/offline-context";
+import { usePWAUpdate } from "@/contexts/pwa-update-context";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import {
@@ -21,6 +22,7 @@ import {
   Headphones,
   Disc3,
   Library,
+  RefreshCw,
 } from "lucide-react";
 
 // ─── Logo ────────────────────────────────────────────────────────────────────
@@ -73,6 +75,7 @@ export function SidebarNav({ onMobileClose }: SidebarNavProps) {
   const [location] = useLocation();
   const { user, logout, isAuthenticated } = useAuth();
   const { downloads, isOnline } = useOffline();
+  const { updateAvailable, isRefreshing, refreshApp } = usePWAUpdate();
   const { toast } = useToast();
 
   const items = [
@@ -194,11 +197,39 @@ export function SidebarNav({ onMobileClose }: SidebarNavProps) {
         <LoginDialog onSuccess={onMobileClose} />
       )}
 
+      <Button
+        type="button"
+        variant="ghost"
+        size="sm"
+        className="mt-3 w-full justify-center text-xs text-muted-foreground hover:text-foreground"
+        onClick={() => void refreshApp()}
+        disabled={isRefreshing}
+        data-testid="button-refresh-app"
+        aria-label={
+          updateAvailable
+            ? "New version available. Refresh app to update."
+            : "Refresh app to load the latest version"
+        }
+      >
+        <RefreshCw
+          className={cn(
+            "mr-2 h-3.5 w-3.5",
+            isRefreshing && "animate-spin",
+            updateAvailable && "text-primary",
+          )}
+        />
+        {isRefreshing
+          ? "Refreshing…"
+          : updateAvailable
+            ? "New version — refresh"
+            : "Refresh app"}
+      </Button>
+
       <Link
         href="/privacy"
         onClick={onMobileClose}
         data-testid="link-nav-privacy"
-        className="mt-3 block text-center text-[11px] text-muted-foreground/70 underline underline-offset-2 transition hover:text-foreground"
+        className="mt-2 block text-center text-[11px] text-muted-foreground/70 underline underline-offset-2 transition hover:text-foreground"
       >
         Privacy &amp; analytics
       </Link>

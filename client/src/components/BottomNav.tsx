@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import { useLocation, Link } from "wouter";
-import { Home as HomeIcon, Compass, UploadCloud, Download, WifiOff, User as UserIcon, LogOut, Music, LayoutDashboard, Headphones, Disc3, Library } from "lucide-react";
+import { Home as HomeIcon, Compass, UploadCloud, Download, WifiOff, User as UserIcon, LogOut, Music, LayoutDashboard, Headphones, Disc3, Library, RefreshCw } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/contexts/auth-context";
 import { usePlayer } from "@/contexts/player-context";
 import { useOffline } from "@/contexts/offline-context";
+import { usePWAUpdate } from "@/contexts/pwa-update-context";
 import { useToast } from "@/hooks/use-toast";
 import { Button } from "@/components/ui/button";
 import { LoginModal } from "@/components/LoginModal";
@@ -24,6 +25,7 @@ function AccountSheet({
 }) {
   const { user, logout, isAuthenticated } = useAuth();
   const { downloads } = useOffline();
+  const { updateAvailable, isRefreshing, refreshApp } = usePWAUpdate();
   const { toast } = useToast();
 
   const handleLogout = () => {
@@ -51,7 +53,7 @@ function AccountSheet({
             className="fixed bottom-0 left-0 right-0 z-50 lg:hidden"
             style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
           >
-            <div className="glass noise rounded-t-3xl border-t border-white/10 p-6">
+            <div className="glass noise max-h-[85vh] overflow-y-auto rounded-t-3xl border-t border-white/10 p-6">
               <div className="mx-auto mb-5 h-1 w-12 rounded-full bg-white/20" />
 
               {isAuthenticated && user ? (
@@ -148,7 +150,37 @@ function AccountSheet({
                   </div>
                 </div>
               )}
-              <div className="mt-4 text-center">
+              <Separator className="my-4 opacity-20" />
+              <button
+                type="button"
+                onClick={() => void refreshApp()}
+                disabled={isRefreshing}
+                data-testid="button-account-refresh-app"
+                className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left transition hover:bg-white/8 disabled:opacity-60"
+              >
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/5">
+                  <RefreshCw
+                    className={cn(
+                      "h-5 w-5 text-muted-foreground",
+                      isRefreshing && "animate-spin",
+                      updateAvailable && "text-primary",
+                    )}
+                  />
+                </div>
+                <span className="text-base font-medium">
+                  {isRefreshing
+                    ? "Refreshing…"
+                    : updateAvailable
+                      ? "New version — refresh"
+                      : "Refresh app"}
+                </span>
+                {updateAvailable && !isRefreshing && (
+                  <span className="ml-auto rounded-full bg-primary/15 px-2 py-0.5 text-[10px] font-semibold text-primary">
+                    Update
+                  </span>
+                )}
+              </button>
+              <div className="mt-3 text-center">
                 <Link
                   href="/privacy"
                   onClick={onClose}

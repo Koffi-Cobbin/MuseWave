@@ -77,6 +77,7 @@
 ### 📱 PWA
 - Web app manifest + service worker (`/sw.js`) for installable, standalone app behaviour
 - Theme colour, Apple touch icons, Open Graph and Twitter cards
+- In-app update detection + **Refresh app** control (sidebar and mobile account sheet) so installed PWAs can load new deploys without reinstalling
 
 ### 📋 Playlists
 - Full CRUD: create, rename, delete playlists
@@ -106,8 +107,10 @@
 
 ### 📊 Analytics
 - **Creator statistics** (from the Django backend): per-track daily plays, unique listeners, average listen duration, completion rate; per-user totals for tracks, plays, likes, downloads, followers, and monthly listeners — surfaced on artist and dashboard pages
-- **Product analytics (GA4 via Google Tag Manager)**: strictly opt-in, consent-gated event tracking with a privacy page (`/privacy`) and cookie/kill-switch controls
-- See [`docs/analytics/README.md`](docs/analytics/README.md) for the full measurement spec, privacy map, verification report, and current go/no-go status
+- **First-party aggregate operational counters** (backend): anonymous daily counts of successful API route/method usage for all visitors, including analytics decliners; no user IDs, IP addresses, user agents, content IDs, request bodies or query strings. New Play/Download rows omit raw IP/UA by default
+- **Optional product analytics (GA4 via Google Tag Manager)**: strictly opt-in, consent-gated event tracking for consented acquisition/geography/device/page/search/funnel insight; complementary to backend data, not the primary engagement source
+- **Privacy page** (`/privacy`): separates always-on service/creator data and aggregate measurement from optional GA4, with allow/decline/withdraw controls
+- See [`docs/analytics/README.md`](docs/analytics/README.md) and [`docs/analytics/FIRST_PARTY_MEASUREMENT.md`](docs/analytics/FIRST_PARTY_MEASUREMENT.md) for the full measurement spec, privacy map, draft LIA, verification report, and current go/no-go status
 
 ### 🎨 Design
 - **"Dark Future Studio"** theme — deep charcoal backgrounds, emerald/cyan accents, glassmorphism surfaces
@@ -145,7 +148,7 @@
 | **Local Dev Server** | [Express 5](https://expressjs.com/) + Vite middleware — serves the SPA only; all data routes live in Django |
 | **Production Hosting** | [Firebase Hosting](https://firebase.google.com/docs/hosting) (static SPA with rewrite to `/index.html`) |
 | **Optional Node Server** | Express static server for hosting outside Firebase (`npm start`) |
-| **Analytics** | Google Analytics 4 (`G-M68ZW4NXEG`) delivered through Google Tag Manager (`GTM-T3DZB93N`) |
+| **Analytics** | First-party backend service/creator stats + anonymous daily aggregate counters; optional GA4 (`G-M68ZW4NXEG`) delivered through Google Tag Manager (`GTM-T3DZB93N`) only after consent |
 
 ---
 
@@ -180,11 +183,15 @@
 |                                                                    |
 |  Users & Auth | Tracks & Albums | Playlists | Sharing              |
 |  Social (Likes/Follows/Notifications) | Search | Analytics        |
+|  Creator stats | Daily aggregate counters (no identifiers) | Usage  |
 |  Featured Tracks | Shazam/MusicBrainz recognition                  |
 |  FileForge (audio/image CDN) | SQLite (default)                    |
 +--------------------------------------------------------------------+
 
-Analytics path (only after explicit opt-in):
+Primary measurement path (always on for all visitors):
+API request -> Django service records + anonymous DailyUsageMetric counters (route/method/day only)
+
+Optional analytics path (only after explicit opt-in):
 Browser dataLayer -> GTM (GTM-T3DZB93N) -> GA4 (G-M68ZW4NXEG)
 ```
 
@@ -200,7 +207,7 @@ Browser dataLayer -> GTM (GTM-T3DZB93N) -> GA4 (G-M68ZW4NXEG)
 
 5. **Device-First Offline Data**: Offline downloads and the local library live in IndexedDB. Local files are never uploaded unless the user explicitly publishes them.
 
-6. **Consent-Gated Analytics**: GTM/GA4 scripts are not injected until the user accepts analytics. Declining or withdrawing leaves the app fully functional with zero Google requests or `_ga` cookies.
+6. **Consent-Gated Analytics + First-Party Measurement**: Backend service records and anonymous daily API counters are the primary engagement measurement for all visitors. GTM/GA4 scripts are not injected until the user accepts analytics; declining or withdrawing leaves the app fully functional with zero Google requests or `_ga` cookies and does not disable service/creator data.
 
 ---
 
@@ -260,7 +267,7 @@ Frontend/
 ├── script/                          # Build script + GA4 audit/reconciliation scripts
 ├── e2e/                             # Playwright analytics suite
 ├── docs/
-│   ├── analytics/                   # GA4 measurement spec, privacy, verification, dashboard docs
+│   ├── analytics/                   # GA4 measurement spec, first-party measurement/LIA draft, privacy, verification, dashboard docs
 │   ├── BACKEND_API_DOCUMENTATION.md
 │   └── ...                          # Feature plans and progress logs
 ├── dist/                            # Build output (client -> dist/public, server -> dist/index.cjs)
@@ -379,7 +386,7 @@ Test-only IDs live in `.env.test` (`G-TEST000001` / `GTM-TEST0001`) so unit and 
 | `/library/playlists/:id` | `LocalPlaylistDetail` | Device-local playlist detail |
 | `/verify-email/:uidb64/:token` | `VerifyEmail` | Email verification handler |
 | `/reset-password/:uid/:token` | `ResetPassword` | Password reset form |
-| `/privacy` | `Privacy` | Privacy & analytics page: status, allow/decline/withdraw controls, data map |
+| `/privacy` | `Privacy` | Privacy & analytics page: status, allow/decline/withdraw controls, service-data vs optional-GA4 data map |
 | `*` | `NotFound` | 404 page |
 
 ---
@@ -426,8 +433,10 @@ Providers are nested in `App.tsx`:
 - Publish imported tracks to MuseWave with a resumable publish queue (`publishQueue`, `pushOnline`, `PushDialog`).
 
 ### PWA
-- `client/public/manifest.json` + `client/public/sw.js`
-- Service worker registration and update-on-load logic live in `client/index.html`
+- `client/public/manifest.json` + `client/public/sw.js` (cache `musewave-v5`; network-first with `no-store` fetches for navigation/shell files so installed PWAs pick up fresh HTML and hashed assets)
+- Service worker registration and update-on-load logic live in `client/index.html`; `client/src/contexts/pwa-update-context.tsx` watches for waiting/activated workers while the app is open
+- **Refresh app** buttons in the desktop sidebar and mobile account sheet call `client/src/lib/pwa/update.ts`: check for an updated worker, activate it, clear Cache Storage, and reload. A global `AppUpdateBanner` appears when an update is detected.
+- Firebase Hosting sends `no-cache` headers for `/`, `/index.html`, `/manifest.json`, and `/sw.js` (see `firebase.json`)
 - iOS/Android meta tags and standalone display metadata are configured
 
 ---
@@ -460,6 +469,7 @@ All endpoints are documented in [`docs/BACKEND_API_DOCUMENTATION.md`](docs/BACKE
 | **Notifications** | `GET /api/notifications`, `GET /api/notifications/unread-count`, `POST /api/notifications/:id/read`, `POST /api/notifications/mark-all-read` |
 | **Discover** | `GET /api/search?q=...`, `GET /api/artists`, `GET /api/artists/trending`, `GET /api/genres`, `GET /api/featured-tracks` |
 | **Stats** | `GET /api/users/:id/stats`, `GET /api/tracks/:id/stats` |
+| **Aggregate usage (staff)** | `GET /api/usage/summary?from=YYYY-MM-DD&to=YYYY-MM-DD&metric=api.post.tracks-create` |
 
 ### Offline queue for analytics
 - Analytics events are queued while offline (max 50, 24h TTL) and flushed on reconnect.
@@ -517,23 +527,33 @@ MuseWave uses **JWT** authentication via the Django REST backend.
 
 ## Analytics
 
-MuseWave has two analytics layers:
+MuseWave separates **service measurement** from **optional product analytics**:
 
-### 1. Creator statistics (backend)
+### 1. Backend service data & creator statistics (always on)
 - Artist profile and dashboard metrics (plays, likes, downloads, followers, monthly listeners, track-level stats) come from the Django API.
+- Qualified streams and downloads are recorded for anonymous listeners and signed-in users; signed-in records link to the account for service/creator features.
+- New `Play` and `Download` rows **do not store raw IP addresses or user agents by default** (`STORE_CLIENT_IP_UA=False`); legacy values can be scrubbed with `python manage.py scrub_client_metadata`.
 
-### 2. Product analytics (GA4 via GTM)
-- **Strict opt-in**: no GTM/GA4 script, request, or cookie before the user clicks **Allow analytics**; declining keeps everything blocked across reloads; withdrawing on `/privacy` sets the kill switch, clears `_ga*` cookies, and stops hits
+### 2. First-party aggregate usage counters (always on, anonymous)
+- Django `UsageMetricsMiddleware` increments a `DailyUsageMetric` row per UTC day for successful `/api/` responses on tracked methods.
+- Only the day, route name + HTTP method (e.g. `api.post.tracks-create`) and count are stored — **no user IDs, IP addresses, user agents, track/playlist IDs, request bodies, or query strings**. Polling/session endpoints are ignored.
+- Staff can read totals via `GET /api/usage/summary?from=YYYY-MM-DD&to=YYYY-MM-DD&metric=...` (max 366 days) or the read-only admin.
+- This is the primary engagement measurement for all visitors, including analytics decliners. It does not capture client-only interactions (skips, local search/filtering, offline saves) and is not a substitute for CDN visit logs.
+
+### 3. Optional product analytics (GA4 via GTM, strictly opt-in)
+- **Strict opt-in**: no GTM/GA4 script, request, or cookie before the user clicks **Allow analytics**; declining keeps everything blocked across reloads; withdrawing on `/privacy` sets the kill switch, clears `_ga*` cookies, and stops hits. Service data and aggregate counters continue regardless.
 - **Flow**: plain `dataLayer` events → GTM container `GTM-T3DZB93N` (config tag `send_page_view=false`) → GA4 `G-M68ZW4NXEG`
 - **Events**: `page_view` on every SPA route, `search`, `sign_up`, `login`, `logout`, `track_play`, `track_skip`, `track_qualified_stream`, `track_complete`, `listen_time`, likes, playlist actions, shares, downloads, uploads, etc.
 - **PII scrubbing**: identity/credential/special-category keys are dropped; email/phone redacted in free text; URLs stripped to UTM parameters; dynamic route segments normalized
 - **Traffic tagging**: `mw_traffic` (`external` / `internal` / `test`) on every app event
 - **Debugging**: `window.__mwAnalytics` and `?ga_debug=1`
+- **Scope**: treated as partial/complementary — used for consented acquisition, geography, device, page paths, search terms and funnels; GA4 does not cover decliners and can be affected by ad blockers/ITP.
 
-**Current status (reviewed 2026-12-24):** live and verified on production through 2026-12-17 (latest evidence), with no analytics code changes since commit `f2f7f08`. Consent gating, GTM container Version 2, GA4 Realtime receipt, property settings, and 1:1 GA qualified-stream ↔ backend `Play` parity all pass. Strict GA4 readiness remains **NO-GO** only for owner-dependent items: BigQuery export (billing + location + link), a ≥50-stream production cohort for ±2% parity, CDN/server visit logs, mobile device verification, legal/privacy sign-off, and rate limiting on the public play endpoint.
+**Current status (reviewed 2026-12-24):** first-party service records, aggregate API counters and default IP/UA omission are implemented (backend tests passing, migration applied locally, local legacy Play IP/UA scrubbed). Production still needs the backend deployed, `scrub_client_metadata` run there, and the remaining rate-limiting/LIA-legal review. GA4 remains live and verified through 2026-12-17 (latest evidence): consent gating, GTM container Version 2, GA4 Realtime receipt, property settings, and 1:1 GA qualified-stream ↔ backend `Play` parity all pass. Strict GA4 readiness remains **NO-GO** only for owner-dependent items: BigQuery export (billing + location + link), a ≥50-stream production cohort for ±2% parity, CDN/server visit logs, mobile device verification, legal/LIA sign-off, and rate limiting on the public play endpoint.
 
 Full documentation:
 - [`docs/analytics/README.md`](docs/analytics/README.md) — overview, go/no-go table, defects, evidence summary
+- [`docs/analytics/FIRST_PARTY_MEASUREMENT.md`](docs/analytics/FIRST_PARTY_MEASUREMENT.md) — first-party counters, IP/UA minimisation, draft LIA and owner/legal decisions
 - [`docs/analytics/GA4_MEASUREMENT_SPEC.md`](docs/analytics/GA4_MEASUREMENT_SPEC.md) — event/parameter contract
 - [`docs/analytics/PRIVACY.md`](docs/analytics/PRIVACY.md) — data map and open legal questions
 - [`docs/analytics/VERIFICATION_REPORT.md`](docs/analytics/VERIFICATION_REPORT.md) — executed vs unverified evidence
@@ -569,7 +589,8 @@ Development notes:
 ## Known Issues
 
 - `npm run check` currently exits 1 due to **7 pre-existing TypeScript errors** in `client/src/pages/artist.tsx` (2), `dashboard.tsx` (3, missing `SortKey`), and `verify-email.tsx` (2). The Vite build still succeeds because esbuild does not type-check; analytics/local-library files are clean.
-- GA4 strict-readiness owner items remain open (BigQuery, ≥50-stream cohort, CDN logs, mobile, legal) — see [Analytics](#analytics).
+- GA4 strict-readiness owner items remain open (BigQuery, ≥50-stream cohort, CDN logs, mobile, legal/LIA) — see [Analytics](#analytics). First-party aggregate counters mitigate the decliner measurement gap but do not replace CDN visit logs.
+- Backend `Play`/`Download` records no longer store raw IP/UA by default; production must run `python manage.py scrub_client_metadata` once to clear legacy values, and `STORE_CLIENT_IP_UA` must remain off unless separately justified.
 - The public anonymous play endpoint has no rate limiting yet, so `Track.plays` can be inflated by abusive clients.
 - `npm run dev` uses POSIX `NODE_ENV=...` syntax; on Windows use `npm run dev:client` or set `NODE_ENV=development` manually.
 
