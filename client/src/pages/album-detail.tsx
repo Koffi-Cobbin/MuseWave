@@ -30,6 +30,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { cn } from "@/lib/utils";
+import { getTrackDisplayArtist } from "@/lib/trackDisplay";
 import { useAuth } from "@/contexts/auth-context";
 import { usePlayer } from "@/contexts/player-context";
 import { useToast } from "@/hooks/use-toast";
@@ -539,7 +540,7 @@ export default function AlbumDetailPage() {
                           {track.title}
                         </p>
                         <p className="truncate text-xs text-muted-foreground">
-                          {track.artist}
+                          {getTrackDisplayArtist(track)}
                         </p>
                       </div>
                     </div>

@@ -16,6 +16,7 @@ export const API_ENDPOINTS = {
   users: {
     list: '/api/users',
     byId: (id: string) => `/api/users/${id}`,
+    me: (id: string) => `/api/users/${id}/me`,
     byUsername: (username: string) => `/api/users/username/${username}`,
     create: '/api/users/create',
     update: (id: string) => `/api/users/${id}/update`,

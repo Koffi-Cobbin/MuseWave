@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { usePlayer } from "@/contexts/player-context";
+import { getTrackDisplayArtist } from "@/lib/trackDisplay";
 import type { Track } from "../../../shared/schema";
 
 // ─── Types ───────────────────────────────────────────────────────────────────
@@ -180,7 +181,7 @@ export function FeaturedSection({ items }: FeaturedSectionProps) {
                 {track.title}
               </h3>
               <p className="mt-0.5 text-sm text-muted-foreground sm:text-base">
-                {track.artist}
+                {getTrackDisplayArtist(track)}
               </p>
             </div>
 

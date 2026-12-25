@@ -250,7 +250,7 @@ export default function MyTracks() {
     { value: "za", label: "Z → A", comparer: (a: Track, b: Track) => b.title.localeCompare(a.title) },
   ], []);
 
-  const myTrackSearchFields: (keyof Track)[] = useMemo(() => ["title", "genre", "artist"], []);
+  const myTrackSearchFields: (keyof Track)[] = useMemo(() => ["title", "genre", "artist", "originalArtist"], []);
 
   // ── Load my tracks ─────────────────────────────────────────────────────
   const loadMyTracks = async (silent = false) => {
@@ -395,7 +395,7 @@ export default function MyTracks() {
     if (!artistSearch) return artistTracks;
     const q = artistSearch.toLowerCase();
     return artistTracks.filter((t) =>
-      ["title", "genre", "artist"].some((f) =>
+      ["title", "genre", "artist", "originalArtist"].some((f) =>
         String((t as any)[f] ?? "").toLowerCase().includes(q),
       ),
     );
@@ -478,7 +478,7 @@ export default function MyTracks() {
 
   const filteredSharedTracks = useMemo(
     () => filterBySearch(sharedTracks, [
-      "title", "artist", "album", "sharedByUsername",
+      "title", "artist", "originalArtist", "album", "sharedByUsername",
     ] as (keyof SharedTrack)[]),
     [sharedTracks, sharedSearch],
   );
@@ -513,7 +513,7 @@ export default function MyTracks() {
     if (!sharedByMeSearch) return sharedByMeTracks;
     const q = sharedByMeSearch.toLowerCase();
     return sharedByMeTracks.filter((t) =>
-      ["title", "artist", "sharedWithUsername", "sharedWithEmail"].some((f) =>
+      ["title", "artist", "originalArtist", "sharedWithUsername", "sharedWithEmail"].some((f) =>
         String((t as any)[f] ?? "").toLowerCase().includes(q),
       ),
     );

@@ -5,6 +5,7 @@ import { useOffline } from "@/contexts/offline-context";
 import { useToast } from "@/hooks/use-toast";
 import { secondsToTime } from "@/lib/utils";
 import { getTrackMeta } from "@/lib/offlineStorage";
+import { getTrackDisplayArtist } from "@/lib/trackDisplay";
 import type { Track } from "@shared/schema";
 import {
   ArrowLeft,
@@ -415,7 +416,7 @@ export default function Downloads() {
                       <p className={cn("truncate text-sm font-medium", isActive && "text-primary")}>
                         {track.title}
                       </p>
-                      <p className="truncate text-xs text-muted-foreground">{track.artist}</p>
+                      <p className="truncate text-xs text-muted-foreground">{getTrackDisplayArtist(track)}</p>
                     </div>
 
                     {/* Duration + size */}

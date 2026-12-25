@@ -169,7 +169,7 @@ export default function Home() {
     const source = q ? sortedTracks : sortedTracks.slice(8);
     if (!q) return source;
     return source.filter((t) =>
-      `${t.title} ${t.artist} ${t.genre ?? ""}`.toLowerCase().includes(q),
+      `${t.title} ${t.artist} ${t.originalArtist ?? ""} ${t.genre ?? ""}`.toLowerCase().includes(q),
     );
   }, [query, sortedTracks]);
 

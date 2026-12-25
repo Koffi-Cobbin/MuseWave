@@ -19,6 +19,7 @@ import { Separator } from "@/components/ui/separator";
 import { cn } from "@/lib/utils";
 import { usePlayer } from "@/contexts/player-context";
 import { useTrackCover } from "@/hooks/useTrackCover";
+import { getTrackDisplayArtist } from "@/lib/trackDisplay";
 import type { Track } from "../../../shared/schema";
 
 interface QueueSheetProps {
@@ -105,7 +106,7 @@ function QueueTrackRow({
         className="min-w-0 flex-1 text-left"
       >
         <div className="truncate text-sm font-medium leading-tight">{track.title}</div>
-        <div className="truncate text-xs text-muted-foreground">{track.artist}</div>
+        <div className="truncate text-xs text-muted-foreground">{getTrackDisplayArtist(track)}</div>
       </button>
 
       {/* Remove */}
@@ -240,7 +241,7 @@ export function QueueSheet({ open, onClose }: QueueSheetProps) {
                   </div>
                   <div className="min-w-0 flex-1">
                     <div className="truncate text-sm font-semibold">{nowPlaying.title}</div>
-                    <div className="truncate text-xs text-muted-foreground">{nowPlaying.artist}</div>
+                    <div className="truncate text-xs text-muted-foreground">{getTrackDisplayArtist(nowPlaying)}</div>
                   </div>
                   <Music2 className="h-4 w-4 shrink-0 text-primary" />
                 </div>

@@ -4,6 +4,7 @@ import { useRef, useState, useEffect, useCallback } from "react";
 import { ChevronLeft, ChevronRight, Play, Pause, Sparkles } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { usePlayer } from "@/contexts/player-context";
+import { getTrackDisplayArtist } from "@/lib/trackDisplay";
 import type { Track } from "../../../shared/schema";
 
 // ─── Props ───────────────────────────────────────────────────────────────────
@@ -181,7 +182,7 @@ export function NewReleasesCarousel({ tracks }: NewReleasesCarouselProps) {
                 {/* Track info */}
                 <div className="mt-2 px-0.5">
                   <p className="truncate text-sm font-medium">{track.title}</p>
-                  <p className="truncate text-xs text-muted-foreground">{track.artist}</p>
+                  <p className="truncate text-xs text-muted-foreground">{getTrackDisplayArtist(track)}</p>
                   {track.genre && (
                     <span className="mt-0.5 inline-block rounded-full border border-white/8 bg-white/3 px-2 py-0.5 text-[10px] text-muted-foreground/70">
                       {track.genre}

@@ -9,6 +9,7 @@ import { Clock, ChevronLeft, ChevronRight, X, Play, Pause } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { usePlayer } from "@/contexts/player-context";
 import { useRecentlyPlayed } from "@/hooks/useRecentlyPlayed";
+import { getTrackDisplayArtist } from "@/lib/trackDisplay";
 import type { Track } from "../../../shared/schema";
 
 interface RecentlyPlayedProps {
@@ -155,7 +156,7 @@ export function RecentlyPlayed({ onPlay }: RecentlyPlayedProps) {
                   {track.title}
                 </span>
                 <span className="truncate text-[10px] text-muted-foreground/70">
-                  {track.artist}
+                  {getTrackDisplayArtist(track)}
                 </span>
               </div>
             </motion.button>

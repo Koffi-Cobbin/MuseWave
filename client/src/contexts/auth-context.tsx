@@ -51,13 +51,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const loadUser = async (userId: string) => {
     try {
-      const userData = await apiRequestJson<User>('GET', API_ENDPOINTS.users.byId(userId));
-      // The detail endpoint may not return email. Restore it from localStorage
-      // (saved during login) so it's available immediately on page reload.
-      const cachedEmail = localStorage.getItem("userEmail");
+      // Use the authenticated owner profile so both email and is_artist are
+      // reliably available on reload. The public /users/:id endpoint omits email.
+      const userData = await apiRequestJson<User>('GET', API_ENDPOINTS.users.me(userId));
       const { password: _, ...safeUser } = userData;
-      if (!safeUser.email && cachedEmail) {
-        safeUser.email = cachedEmail;
+      if (safeUser.email) {
+        localStorage.setItem("userEmail", safeUser.email);
+      } else {
+        const cachedEmail = localStorage.getItem("userEmail");
+        if (cachedEmail) safeUser.email = cachedEmail;
       }
       setUser(safeUser);
       setIsAuthenticated(true);
@@ -129,7 +131,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (normalizedUser?.id) {
         localStorage.setItem("userId", normalizedUser.id);
         if (normalizedUser.email) localStorage.setItem("userEmail", normalizedUser.email);
-        setUser(normalizedUser);
+
+        // The login response omits some profile flags (notably is_artist).
+        // Fetch the full owner profile now that tokens are stored so the UI
+        // has everything it needs without requiring a page refresh.
+        let fullUser = normalizedUser;
+        try {
+          const profile = await apiRequestJson<User>(
+            'GET',
+            API_ENDPOINTS.users.me(normalizedUser.id)
+          );
+          fullUser = { ...normalizedUser, ...profile };
+        } catch (error) {
+          console.error("Failed to load full profile after login:", error);
+        }
+        if (fullUser.email) localStorage.setItem("userEmail", fullUser.email);
+
+        setUser(fullUser);
         setIsAuthenticated(true);
         trackLogin("password");
       } else {

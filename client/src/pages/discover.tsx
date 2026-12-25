@@ -240,7 +240,7 @@ export default function Discover() {
     const q = search.trim().toLowerCase();
     if (q) {
       list = list.filter((t) =>
-        `${t.title} ${t.artist} ${t.genre} ${t.mood ?? ""}`.toLowerCase().includes(q),
+        `${t.title} ${t.artist} ${t.originalArtist ?? ""} ${t.genre} ${t.mood ?? ""}`.toLowerCase().includes(q),
       );
     }
 

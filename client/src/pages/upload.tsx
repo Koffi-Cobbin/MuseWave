@@ -320,7 +320,7 @@ function LivePreview({
             {draft.title || "Track Title"}
           </div>
           <div className="truncate text-xs text-white/60" data-testid="preview-artist">
-            {draft.artist || "Artist Name"}
+            {draft.originalArtist.trim() || draft.artist || "Artist Name"}
           </div>
         </div>
       </div>
@@ -483,15 +483,13 @@ export default function Upload() {
   }, []);
 
   useEffect(() => {
-    if (isLoggedInArtist) {
-      setDraft((d) => ({
-        ...d,
-        artist: authDisplayName || d.artist,
-        email: authUser?.email ?? d.email,
-      }));
-    }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [authUser?.id]);
+    if (!isLoggedInArtist) return;
+    setDraft((d) => ({
+      ...d,
+      artist: authDisplayName || d.artist,
+      email: authUser?.email || d.email,
+    }));
+  }, [isLoggedInArtist, authDisplayName, authUser?.email]);
 
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -1024,6 +1022,25 @@ export default function Upload() {
                           </div>
                         </div>
                       )}
+
+                      {/* Original artist — optional (covers / remixes) */}
+                      <div className="grid gap-1.5">
+                        <Label htmlFor="originalArtist" className="text-xs">
+                          Original artist <span className="text-muted-foreground font-normal">(optional)</span>
+                        </Label>
+                        <Input
+                          id="originalArtist"
+                          value={draft.originalArtist}
+                          onChange={(e) => update("originalArtist", e.target.value)}
+                          placeholder="e.g. Original performer — for covers or remixes"
+                          className="h-10"
+                          data-testid="input-original-artist"
+                          disabled={isSubmitting}
+                        />
+                        <p className="text-[10px] text-muted-foreground">
+                          Who originally performed this song? Leave blank if it's your own original. Auto-filled when track recognition finds a match.
+                        </p>
+                      </div>
 
                       {/* Genre pills — multi-select */}
                       <div className="grid gap-1.5">

@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { secondsToTime, cn } from "@/lib/utils";
+import { getTrackDisplayArtist } from "@/lib/trackDisplay";
 import type { Playlist, Track } from "../../../shared/schema";
 
 type PlaylistTrack = { id: string; track: Track; position?: number };
@@ -211,7 +212,7 @@ export default function SharedPlaylistPage() {
                       <p className={cn("font-medium truncate text-sm", isActive && "text-primary")}>
                         {item.track.title}
                       </p>
-                      <p className="text-xs text-muted-foreground truncate">{item.track.artist}</p>
+                      <p className="text-xs text-muted-foreground truncate">{getTrackDisplayArtist(item.track)}</p>
                     </div>
                   </div>
 

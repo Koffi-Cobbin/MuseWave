@@ -41,6 +41,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { getTrackDisplayArtist } from "@/lib/trackDisplay";
 import { useAuth } from "@/contexts/auth-context";
 import { usePlayer } from "@/contexts/player-context";
 import { useToast } from "@/hooks/use-toast";
@@ -369,7 +370,7 @@ function AnalyticsPanel({
         </div>
         <div className="min-w-0 flex-1">
           <div className="truncate text-sm font-semibold">{track.title}</div>
-          <div className="text-xs text-muted-foreground">{track.artist}</div>
+          <div className="text-xs text-muted-foreground">{getTrackDisplayArtist(track)}</div>
         </div>
         <Link href={`/artist/${(track as any).artistSlug || track.artist?.toLowerCase().replace(/\s+/g, "-")}`}>
           <button

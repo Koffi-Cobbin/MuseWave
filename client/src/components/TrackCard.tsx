@@ -13,6 +13,7 @@ import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import { usePlayer } from "@/contexts/player-context";
 import { TrackActionsMenu } from "@/components/playlists/TrackActionsMenu";
+import { getTrackDisplayArtist } from "@/lib/trackDisplay";
 import type { Track } from "../../../shared/schema";
 
 interface TrackCardProps {
@@ -61,6 +62,7 @@ export function TrackCard({
   const [imgLoaded, setImgLoaded] = useState(false);
   const isActiveAndPlaying = isActive && isPlaying;
   const isActiveAndBuffering = isActive && isBuffering;
+  const displayArtist = getTrackDisplayArtist(track);
 
   const accentStyle = track.coverGradient
     ? { backgroundImage: `linear-gradient(135deg, ${track.coverGradient})` }
@@ -194,7 +196,7 @@ export function TrackCard({
                 {/* Artist */}
                 <div className="mt-0.5 flex items-center gap-1 text-xs text-white/60 pointer-events-none">
                   <Music2 className="h-3 w-3 shrink-0" />
-                  <span className="truncate">{track.artist}</span>
+                  <span className="truncate">{displayArtist}</span>
                 </div>
                 {(track as any).visibility === "private" && (
                   <span className="inline-flex items-center gap-0.5 text-[10px] text-fuchsia-300/70 mt-0.5">
@@ -333,7 +335,7 @@ export function TrackCard({
                 data-testid={`link-track-artist-${track.id}`}
               >
                 <Music2 className="h-3 w-3 shrink-0" />
-                <span className="truncate">{track.artist}</span>
+                <span className="truncate">{displayArtist}</span>
               </Link>
 
               {/* Metadata row */}
