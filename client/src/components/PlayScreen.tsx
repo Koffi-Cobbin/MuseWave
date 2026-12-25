@@ -364,7 +364,7 @@ export function PlayScreen({
           data-testid="play-screen"
         >
           {/* ── Shared Background ── */}
-          <div className="absolute inset-0">
+          <div className="absolute inset-0 bg-background">
             {hasCover ? (
               <>
                 <img
@@ -380,6 +380,8 @@ export function PlayScreen({
               <div className={cn("absolute inset-0 bg-gradient-to-br opacity-80", gradient)} />
             )}
             <div className="absolute inset-0 bg-gradient-to-b from-black/30 to-black/70" />
+            {/* Extra depth on mobile so the page underneath never bleeds through */}
+            <div className="absolute inset-0 bg-black/45 lg:hidden" />
           </div>
 
           {/* ══════════════════════════════════════
