@@ -29,6 +29,7 @@ import { apiRequestJson } from "@/lib/queryClient";
 import { isLocalTrack, isLocalTrackId } from "@/lib/localLibraryStorage";
 import { trackShare } from "@/lib/analytics/events";
 import { useTrackCover } from "@/hooks/useTrackCover";
+import { getTrackDisplayArtist, getTrackGenres } from "@/lib/trackDisplay";
 import type { Track } from "../../../shared/schema";
 
 interface PlayScreenProps {
@@ -48,6 +49,19 @@ interface PlayScreenProps {
   /** Wrapped playTrack + gesturePlay. Overrides context playTrack in MoreTrackRow. */
   onPlayTrack?: (track: Track) => void;
   onOpenQueue?: () => void;
+}
+
+interface ArtistProfileResponse {
+  id: string;
+  avatarUrl?: string;
+  bio?: string;
+  tagline?: string;
+  totalFollowers?: number;
+  followers?: number;
+}
+
+interface ArtistStatsResponse {
+  totalFollowers?: number;
 }
 
 function formatTime(t: number) {
@@ -118,6 +132,7 @@ export function PlayScreen({
   const { toast } = useToast();
   const isLocal = active ? isLocalTrack(active) : false;
   const coverUrl = useTrackCover(active);
+  const displayArtist = getTrackDisplayArtist(active ?? {});
 
   const [lyricsExpanded, setLyricsExpanded] = useState(false);
   const [isDownloading, setIsDownloading] = useState(false);
@@ -138,8 +153,45 @@ export function PlayScreen({
     setArtistData(null);
     setArtistTracks([]);
 
+    const fetchArtistData = async () => {
+      let artist: ArtistProfileResponse | null = null;
+      try {
+        artist = await apiRequestJson<ArtistProfileResponse>(
+          "GET",
+          API_ENDPOINTS.users.byUsername(active.artistSlug),
+        );
+      } catch {
+        const searchResults = await apiRequestJson<{
+          tracks?: Array<{ userId?: string; user_id?: string }>;
+        }>("GET", API_ENDPOINTS.search.query, undefined, {
+          q: active.artistSlug,
+          type: "tracks",
+          limit: 1,
+        }).catch(() => null);
+        const artistId = searchResults?.tracks?.[0]?.userId ?? searchResults?.tracks?.[0]?.user_id;
+        if (artistId) {
+          artist = await apiRequestJson<ArtistProfileResponse>(
+            "GET",
+            API_ENDPOINTS.users.byId(artistId),
+          ).catch(() => null);
+        }
+      }
+
+      if (!artist) return null;
+
+      const stats = await apiRequestJson<ArtistStatsResponse>(
+        "GET",
+        API_ENDPOINTS.users.stats(artist.id),
+      ).catch(() => null);
+
+      return {
+        ...artist,
+        totalFollowers: stats?.totalFollowers ?? artist.totalFollowers ?? artist.followers ?? 0,
+      };
+    };
+
     Promise.all([
-      apiRequestJson<any>("GET", API_ENDPOINTS.users.byUsername(active.artistSlug)).catch(() => null),
+      fetchArtistData(),
       apiRequestJson<Track[]>("GET", API_ENDPOINTS.tracks.list, undefined, { published: true }).catch(() => []),
     ]).then(([artist, allTracks]) => {
       setArtistData(artist);
@@ -158,7 +210,7 @@ export function PlayScreen({
     }
     setIsDownloading(true);
     try {
-      await downloadTrack(active.id, `${active.artist} - ${active.title}.${active.audioFormat || "mp3"}`);
+      await downloadTrack(active.id, `${displayArtist} - ${active.title}.${active.audioFormat || "mp3"}`);
       toast({ title: "Download started" });
     } catch {
       toast({ title: "Download failed", variant: "destructive" });
@@ -194,8 +246,8 @@ export function PlayScreen({
       return;
     }
     const url = `${window.location.origin}/artist/${active.artistSlug}`;
-    const title = `${active.title} by ${active.artist}`;
-    const text = `Check out "${active.title}" by ${active.artist} on MuseWave!`;
+    const title = `${active.title} by ${displayArtist}`;
+    const text = `Check out "${active.title}" by ${displayArtist} on MuseWave!`;
     if (navigator.share) {
       try {
         await navigator.share({ title, text, url });
@@ -288,14 +340,12 @@ export function PlayScreen({
                   </span>
                 )}
               </div>
-              <div className="min-w-0">
+              {/* <div className="min-w-0">
                 <div className="font-semibold text-white">{active.artist}</div>
-                {(artistData.totalFollowers || artistData.followers) > 0 && (
-                  <div className="text-xs text-white/50">
-                    {(artistData.totalFollowers || artistData.followers).toLocaleString()} followers
-                  </div>
-                )}
-              </div>
+                <div className="text-xs text-white/50">
+                  {(artistData.totalFollowers ?? artistData.followers ?? 0).toLocaleString()} followers
+                </div>
+              </div> */}
             </div>
             {(artistData.bio || artistData.tagline) && (
               <p className="text-sm leading-relaxed text-white/70">{artistData.bio || artistData.tagline}</p>
@@ -305,14 +355,14 @@ export function PlayScreen({
             )}
           </div>
         ) : (
-          <p className="text-sm text-white/40 italic">Artist info not available.</p>
+          <div className="font-semibold text-white">{active.artist}</div>
         )}
       </section>
 
       {/* More from Artist */}
       <section className="bg-black/30 px-7 py-5 pb-12 backdrop-blur-sm">
         <h2 className="mb-4 text-xs font-semibold uppercase tracking-widest text-white/50">
-          More from {active.artist}
+          More from {displayArtist}
         </h2>
         {dataLoading ? (
           <div className="space-y-3">
@@ -460,7 +510,7 @@ export function PlayScreen({
                       data-testid="text-play-screen-artist-local"
                     >
                       <Music2 className="h-3.5 w-3.5 shrink-0" />
-                      <span className="truncate font-medium">{active.artist}</span>
+                      <span className="truncate font-medium">{displayArtist}</span>
                     </div>
                   ) : (
                     <Link
@@ -470,15 +520,18 @@ export function PlayScreen({
                       data-testid="link-play-screen-artist"
                     >
                       <Music2 className="h-3.5 w-3.5 shrink-0" />
-                      <span className="truncate font-medium">{active.artist}</span>
+                      <span className="truncate font-medium">{displayArtist}</span>
                     </Link>
                   )}
                   <div className="flex items-center gap-2 shrink-0">
-                    {active.genre && (
-                      <span className="rounded-full border border-white/20 bg-white/10 px-2 py-0.5 text-[10px] font-medium text-white/70">
-                        {active.genre}
+                    {getTrackGenres(active.genre).map((genre, index) => (
+                      <span
+                        key={`${genre}-${index}`}
+                        className="rounded-full border border-white/20 bg-white/10 px-2 py-0.5 text-[10px] font-medium text-white/70"
+                      >
+                        {genre}
                       </span>
-                    )}
+                    ))}
                     <button
                       type="button"
                       onClick={toggleRepeatMode}
@@ -705,7 +758,7 @@ export function PlayScreen({
                         data-testid="text-play-screen-artist-local-desktop"
                       >
                         <Music2 className="h-3.5 w-3.5 shrink-0" />
-                        <span className="truncate font-medium">{active.artist}</span>
+                        <span className="truncate font-medium">{displayArtist}</span>
                       </div>
                     ) : (
                       <Link
@@ -715,15 +768,18 @@ export function PlayScreen({
                         data-testid="link-play-screen-artist-desktop"
                       >
                         <Music2 className="h-3.5 w-3.5 shrink-0" />
-                        <span className="truncate font-medium">{active.artist}</span>
+                        <span className="truncate font-medium">{displayArtist}</span>
                       </Link>
                     )}
                     <div className="flex items-center gap-2 shrink-0">
-                      {active.genre && (
-                        <span className="rounded-full border border-white/20 bg-white/10 px-2 py-0.5 text-[10px] font-medium text-white/70">
-                          {active.genre}
+                      {getTrackGenres(active.genre).map((genre, index) => (
+                        <span
+                          key={`${genre}-${index}`}
+                          className="rounded-full border border-white/20 bg-white/10 px-2 py-0.5 text-[10px] font-medium text-white/70"
+                        >
+                          {genre}
                         </span>
-                      )}
+                      ))}
                       <button
                         type="button"
                         onClick={toggleRepeatMode}
@@ -936,22 +992,20 @@ export function PlayScreen({
                             {artistData.avatarUrl || artistData.avatar_url ? (
                               <img
                                 src={artistData.avatarUrl || artistData.avatar_url}
-                                alt={active.artist}
+                                alt={displayArtist}
                                 className="h-full w-full object-cover"
                               />
                             ) : (
                               <span className="text-xl font-bold text-white">
-                                {(active.artist || "A").charAt(0).toUpperCase()}
+                                {(displayArtist || "A").charAt(0).toUpperCase()}
                               </span>
                             )}
                           </div>
                           <div className="min-w-0">
                             <div className="font-semibold text-white text-base">{active.artist}</div>
-                            {(artistData.totalFollowers || artistData.followers) > 0 && (
-                              <div className="text-xs text-white/50">
-                                {(artistData.totalFollowers || artistData.followers).toLocaleString()} followers
-                              </div>
-                            )}
+                            <div className="text-xs text-white/50">
+                              {(artistData.totalFollowers ?? artistData.followers ?? 0).toLocaleString()} followers
+                            </div>
                           </div>
                         </div>
                         {(artistData.bio || artistData.tagline) ? (
@@ -961,7 +1015,7 @@ export function PlayScreen({
                         )}
                       </div>
                     ) : (
-                      <p className="text-sm text-white/40 italic">Artist info not available.</p>
+                      <div className="font-semibold text-white">{active.artist}</div>
                     )}
                   </section>
 
@@ -970,7 +1024,7 @@ export function PlayScreen({
                   {/* More from Artist */}
                   <section className="px-10 py-6">
                     <h2 className="mb-4 text-xs font-semibold uppercase tracking-widest text-white/50">
-                      More from {active.artist}
+                      More from {displayArtist}
                     </h2>
                     {dataLoading ? (
                       <div className="space-y-3">
@@ -1052,7 +1106,18 @@ function MoreTrackRow({ track, onClose, onPlayTrack }: { track: Track; onClose: 
       </div>
       <div className="min-w-0 flex-1">
         <div className="truncate text-sm font-medium text-white">{track.title}</div>
-        {track.genre && <div className="truncate text-xs text-white/50">{track.genre}</div>}
+        {getTrackGenres(track.genre).length > 0 && (
+          <div className="mt-1 flex flex-wrap gap-1">
+            {getTrackGenres(track.genre).map((genre, index) => (
+              <span
+                key={`${genre}-${index}`}
+                className="rounded-full border border-white/15 bg-white/5 px-1.5 py-0.5 text-[10px] text-white/50"
+              >
+                {genre}
+              </span>
+            ))}
+          </div>
+        )}
       </div>
       {isActive && <span className="shrink-0 h-1.5 w-1.5 rounded-full bg-primary animate-pulse" />}
     </button>

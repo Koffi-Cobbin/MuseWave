@@ -45,6 +45,7 @@ import {
   trackDownload,
   trackSaveOffline,
 } from "@/lib/analytics/events";
+import { getTrackDisplayArtist } from "@/lib/trackDisplay";
 import type { Track } from "../../../shared/schema";
 
 // ── Sub-components ────────────────────────────────────────────────────────────
@@ -241,6 +242,7 @@ function PlayerBar() {
   const isLocalActive = active ? isLocalTrack(active) : false;
   const activeCoverUrl = useTrackCover(active);
   const offlineAudioSrc = useOfflineAudio(active);
+  const displayArtist = getTrackDisplayArtist(active ?? {});
 
   // Resolve the next track and its audio src (incl. offline blob) for preloading
   const nextTrack = useMemo(() => {
@@ -1352,7 +1354,7 @@ function PlayerBar() {
                         {active.title}
                       </div>
                       <div className="truncate text-xs text-muted-foreground" data-testid="text-player-artist">
-                        {active.artist}
+                        {displayArtist}
                       </div>
                     </div>
 
@@ -1503,7 +1505,7 @@ function PlayerBar() {
                   aria-label="Open full player"
                 >
                   <div className="truncate text-sm font-semibold" data-testid="text-player-title-desktop">{active.title}</div>
-                  <div className="truncate text-xs text-muted-foreground" data-testid="text-player-artist-desktop">{active.artist}</div>
+                  <div className="truncate text-xs text-muted-foreground" data-testid="text-player-artist-desktop">{displayArtist}</div>
                 </button>
 
                 <div className="flex flex-1 min-w-0 items-center justify-center gap-2">

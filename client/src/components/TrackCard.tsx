@@ -13,7 +13,7 @@ import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import { usePlayer } from "@/contexts/player-context";
 import { TrackActionsMenu } from "@/components/playlists/TrackActionsMenu";
-import { getTrackDisplayArtist } from "@/lib/trackDisplay";
+import { getTrackDisplayArtist, getTrackGenres } from "@/lib/trackDisplay";
 import type { Track } from "../../../shared/schema";
 
 interface TrackCardProps {
@@ -350,8 +350,9 @@ export function TrackCard({
                   </Badge>
                 )}
 
-                {track.genre && (
+                {getTrackGenres(track.genre).map((genre, genreIndex) => (
                   <Badge
+                    key={`${genre}-${genreIndex}`}
                     variant="secondary"
                     className={cn(
                       "border px-1.5 py-0 text-[10px] font-normal leading-none",
@@ -360,9 +361,9 @@ export function TrackCard({
                         : "border-white/10 bg-white/10 text-white/70",
                     )}
                   >
-                    {track.genre}
+                    {genre}
                   </Badge>
-                )}
+                ))}
 
                 {typeof track.plays === "number" && track.plays > 0 && (
                   <span className="flex items-center gap-1 text-[10px] tabular-nums text-white/50">
