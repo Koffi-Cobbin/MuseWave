@@ -105,8 +105,8 @@ export function SidebarNav({ onMobileClose }: SidebarNavProps) {
   };
 
   return (
-    <div className="flex h-full flex-col">
-      <div className="flex items-center justify-between">
+    <div className="flex h-full min-h-0 flex-col">
+      <div className="flex shrink-0 items-center justify-between">
         <Logo />
         {onMobileClose && (
           <Button variant="ghost" size="icon" className="lg:hidden" onClick={onMobileClose} data-testid="button-close-nav">
@@ -115,17 +115,17 @@ export function SidebarNav({ onMobileClose }: SidebarNavProps) {
         )}
       </div>
 
-      <Separator className="my-4 opacity-60" />
+      <Separator className="my-4 shrink-0 opacity-60" />
 
       {/* Offline indicator */}
       {!isOnline && (
-        <div className="mb-3 flex items-center justify-center gap-1.5 rounded-lg bg-amber-500/15 px-2 py-1.5 text-xs text-amber-400">
+        <div className="mb-3 flex shrink-0 items-center justify-center gap-1.5 rounded-lg bg-amber-500/15 px-2 py-1.5 text-xs text-amber-400">
           <WifiOff className="h-3.5 w-3.5 shrink-0" />
           Offline
         </div>
       )}
 
-      <nav className="flex-1 grid gap-1 content-start">
+      <nav className="min-h-0 flex-1 overflow-y-auto grid gap-1 content-start pr-1 [scrollbar-width:thin]">
         {items.map((it) => {
           const active = it.href === "/" ? location === "/" : !it.href.includes("#") && location.startsWith(it.href);
           const Icon = it.icon;
@@ -175,69 +175,71 @@ export function SidebarNav({ onMobileClose }: SidebarNavProps) {
         })}
       </nav>
 
-      <Separator className="my-4 opacity-60" />
+      <div className="shrink-0">
+        <Separator className="my-4 opacity-60" />
 
-      {isAuthenticated && user && (
-        <Link href={`/artist/${user.username}`} onClick={onMobileClose}>
-          <div className="mb-4 rounded-xl border border-white/10 bg-white/4 p-3 cursor-pointer hover:bg-white/6 transition">
-            <div className="flex items-center gap-3">
-              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-gradient-to-br from-emerald-400/30 to-fuchsia-500/20">
-                <UserIcon className="h-5 w-5" />
-              </div>
-              <div className="min-w-0 flex-1">
-                <div className="truncate text-sm font-semibold" data-testid="text-user-name">{user.displayName || user.username}</div>
-                <div className="truncate text-xs text-muted-foreground" data-testid="text-user-email">{user.email}</div>
+        {isAuthenticated && user && (
+          <Link href={`/artist/${user.username}`} onClick={onMobileClose}>
+            <div className="mb-4 rounded-xl border border-white/10 bg-white/4 p-3 cursor-pointer hover:bg-white/6 transition">
+              <div className="flex items-center gap-3">
+                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-gradient-to-br from-emerald-400/30 to-fuchsia-500/20">
+                  <UserIcon className="h-5 w-5" />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="truncate text-sm font-semibold" data-testid="text-user-name">{user.displayName || user.username}</div>
+                  <div className="truncate text-xs text-muted-foreground" data-testid="text-user-email">{user.email}</div>
+                </div>
               </div>
             </div>
-          </div>
-        </Link>
-      )}
+          </Link>
+        )}
 
-      {isAuthenticated ? (
-        <Button variant="ghost" className="w-full justify-start text-sm" onClick={handleLogout} data-testid="button-logout">
-          <LogOut className="mr-2 h-4 w-4" />
-          Log out
+        {isAuthenticated ? (
+          <Button variant="ghost" className="w-full justify-start text-sm" onClick={handleLogout} data-testid="button-logout">
+            <LogOut className="mr-2 h-4 w-4" />
+            Log out
+          </Button>
+        ) : (
+          <LoginDialog onSuccess={onMobileClose} />
+        )}
+
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          className="mt-3 w-full justify-center text-xs text-muted-foreground hover:text-foreground"
+          onClick={() => void refreshApp()}
+          disabled={isRefreshing}
+          data-testid="button-refresh-app"
+          aria-label={
+            updateAvailable
+              ? "New version available. Refresh app to update."
+              : "Refresh app to load the latest version"
+          }
+        >
+          <RefreshCw
+            className={cn(
+              "mr-2 h-3.5 w-3.5",
+              isRefreshing && "animate-spin",
+              updateAvailable && "text-primary",
+            )}
+          />
+          {isRefreshing
+            ? "Refreshing…"
+            : updateAvailable
+              ? "New version — refresh"
+              : "Refresh app"}
         </Button>
-      ) : (
-        <LoginDialog onSuccess={onMobileClose} />
-      )}
 
-      <Button
-        type="button"
-        variant="ghost"
-        size="sm"
-        className="mt-3 w-full justify-center text-xs text-muted-foreground hover:text-foreground"
-        onClick={() => void refreshApp()}
-        disabled={isRefreshing}
-        data-testid="button-refresh-app"
-        aria-label={
-          updateAvailable
-            ? "New version available. Refresh app to update."
-            : "Refresh app to load the latest version"
-        }
-      >
-        <RefreshCw
-          className={cn(
-            "mr-2 h-3.5 w-3.5",
-            isRefreshing && "animate-spin",
-            updateAvailable && "text-primary",
-          )}
-        />
-        {isRefreshing
-          ? "Refreshing…"
-          : updateAvailable
-            ? "New version — refresh"
-            : "Refresh app"}
-      </Button>
-
-      <Link
-        href="/privacy"
-        onClick={onMobileClose}
-        data-testid="link-nav-privacy"
-        className="mt-2 block text-center text-[11px] text-muted-foreground/70 underline underline-offset-2 transition hover:text-foreground"
-      >
-        Privacy &amp; analytics
-      </Link>
+        <Link
+          href="/privacy"
+          onClick={onMobileClose}
+          data-testid="link-nav-privacy"
+          className="mt-2 block text-center text-[11px] text-muted-foreground/70 underline underline-offset-2 transition hover:text-foreground"
+        >
+          Privacy &amp; analytics
+        </Link>
+      </div>
     </div>
   );
 }

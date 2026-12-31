@@ -86,7 +86,7 @@ function App() {
               <LocalLibraryProvider>
                 <TooltipProvider>
                   {/* Persistent sidebar on desktop */}
-                  <aside className="fixed left-0 top-0 z-50 hidden h-screen w-64 border-r border-white/10 bg-background p-4 lg:flex lg:flex-col">
+                  <aside className="fixed left-0 top-0 z-50 hidden h-screen w-64 overflow-hidden border-r border-white/10 bg-background p-4 lg:flex lg:flex-col">
                     <SidebarNav />
                   </aside>
 
