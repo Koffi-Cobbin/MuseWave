@@ -168,6 +168,11 @@ export const API_ENDPOINTS = {
     recognizeResult: (jobId: string) => `/api/shazam/recognize/${jobId}`,
     search: '/api/shazam/search',
   },
+
+  // First-party analytics (staff only)
+  analytics: {
+    overview: '/api/analytics/overview',
+  },
 } as const;
 
 // Helper function to get the full streaming URL for a track

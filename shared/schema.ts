@@ -25,6 +25,8 @@ export const userSchema = z.object({
   verified: z.boolean().default(false),
   is_artist: z.boolean().optional(),  // snake_case from raw login response
   isArtist: z.boolean().optional(),   // camelCase after toCamelCaseObject (loadUser path)
+  is_staff: z.boolean().optional(),   // snake_case from raw login response
+  isStaff: z.boolean().optional(),    // camelCase after toCamelCaseObject (staff analytics gate)
   createdAt: z.string().optional(),
   updatedAt: z.string().optional(),
 });

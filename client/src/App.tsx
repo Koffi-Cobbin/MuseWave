@@ -31,6 +31,7 @@ import Playlists from "./pages/playlists";
 import PlaylistDetail from "./pages/playlist-detail";
 import SharedPlaylist from "./pages/shared-playlist";
 import Dashboard from "./pages/dashboard";
+import Analytics from "./pages/analytics";
 import MyAlbums from "./pages/albums";
 import AlbumDetail from "./pages/album-detail";
 import Privacy from "./pages/privacy";
@@ -63,6 +64,7 @@ function Router() {
         <Route path="/albums" component={MyAlbums} />
         <Route path="/albums/:id" component={AlbumDetail} />
         <Route path="/dashboard" component={Dashboard} />
+        <Route path="/analytics" component={Analytics} />
         <Route path="/reset-password/:uid/:token" component={ResetPassword} />
         <Route path="/verify-email/:uidb64/:token" component={VerifyEmail} />
         <Route path="/privacy" component={Privacy} />
