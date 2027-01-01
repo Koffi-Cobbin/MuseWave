@@ -50,8 +50,7 @@ function LoginDialog({ onSuccess }: { onSuccess?: () => void }) {
   return (
     <>
       <Button
-        size="sm"
-        className="glow shrink-0"
+        className="glow w-full"
         data-testid="button-open-login"
         onClick={() => setOpen(true)}
       >
@@ -125,7 +124,7 @@ export function SidebarNav({ onMobileClose }: SidebarNavProps) {
         </div>
       )}
 
-      <nav className="flex-1 grid gap-0.5 content-start">
+      <nav className="flex-1 grid gap-1.5 content-start">
         {items.map((it) => {
           const active = it.href === "/" ? location === "/" : !it.href.includes("#") && location.startsWith(it.href);
           const Icon = it.icon;
@@ -136,13 +135,13 @@ export function SidebarNav({ onMobileClose }: SidebarNavProps) {
               data-testid={it.testId}
               onClick={onMobileClose}
               className={cn(
-                "group flex items-center gap-2.5 rounded-lg px-2.5 py-[7px] text-sm leading-none transition",
+                "group flex items-center gap-3.5 rounded-lg px-2.5 py-1.5 text-base leading-none transition",
                 "hover:bg-white/5 hover:border-white/10 border border-transparent",
-                active && "bg-white/6 border-white/10",
+                active ? "border-primary/30 bg-primary/10 text-primary" : "text-foreground",
               )}
             >
               <div className="relative shrink-0">
-                <Icon className="h-4 w-4 text-foreground/80 group-hover:text-foreground" />
+                <Icon className={cn("h-[18px] w-[18px]", active ? "text-primary" : "text-foreground/80 group-hover:text-foreground")} />
                 {it.href === "/downloads" && downloads.length > 0 && (
                   <span className="absolute -right-2 -top-2 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-primary px-1 text-[10px] font-bold text-primary-foreground leading-none">
                     {downloads.length > 9 ? "9+" : downloads.length}
@@ -163,12 +162,12 @@ export function SidebarNav({ onMobileClose }: SidebarNavProps) {
               data-testid={it.testId}
               onClick={onMobileClose}
               className={cn(
-                "group flex items-center gap-2.5 rounded-lg px-2.5 py-[7px] text-sm leading-none transition",
+                "group flex items-center gap-3.5 rounded-lg px-2.5 py-1.5 text-base leading-none transition",
                 "hover:bg-white/5 hover:border-white/10 border border-transparent",
-                active && "bg-white/6 border-white/10",
+                active ? "border-primary/30 bg-primary/10 text-primary" : "text-foreground",
               )}
             >
-              <Icon className="h-4 w-4 shrink-0 text-foreground/80 group-hover:text-foreground" />
+              <Icon className={cn("h-[18px] w-[18px] shrink-0", active ? "text-primary" : "text-foreground/80 group-hover:text-foreground")} />
               <span className="font-medium">{it.label}</span>
             </Link>
           );
@@ -180,14 +179,14 @@ export function SidebarNav({ onMobileClose }: SidebarNavProps) {
 
         {isAuthenticated && user && (
           <Link href={`/artist/${user.username}`} onClick={onMobileClose}>
-            <div className="mb-2 cursor-pointer rounded-lg border border-white/10 bg-white/4 p-2.5 transition hover:bg-white/6">
+            <div className="mb-3 cursor-pointer rounded-lg border border-white/10 bg-white/4 p-2.5 transition hover:bg-white/6">
               <div className="flex items-center gap-3">
                 <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-white/10 bg-gradient-to-br from-emerald-400/30 to-fuchsia-500/20">
-                  <UserIcon className="h-4 w-4" />
+                  <UserIcon className="h-[18px] w-[18px]" />
                 </div>
                 <div className="min-w-0 flex-1">
-                  <div className="truncate text-[13px] font-semibold" data-testid="text-user-name">{user.displayName || user.username}</div>
-                  <div className="truncate text-[11px] text-muted-foreground" data-testid="text-user-email">{user.email}</div>
+                  <div className="truncate text-sm font-semibold" data-testid="text-user-name">{user.displayName || user.username}</div>
+                  <div className="truncate text-xs text-muted-foreground" data-testid="text-user-email">{user.email}</div>
                 </div>
               </div>
             </div>
@@ -198,11 +197,11 @@ export function SidebarNav({ onMobileClose }: SidebarNavProps) {
           <Button
             variant="ghost"
             size="sm"
-            className="h-auto w-full justify-start gap-2.5 rounded-lg border border-transparent px-2.5 py-[7px] text-sm font-medium"
+            className="h-auto w-full justify-start gap-3.5 rounded-lg border border-transparent px-2.5 py-1.5 text-base leading-none font-medium [&_svg]:size-[18px]"
             onClick={handleLogout}
             data-testid="button-logout"
           >
-            <LogOut className="h-4 w-4 text-foreground/80" />
+            <LogOut className="h-[18px] w-[18px] text-foreground/80" />
             Log out
           </Button>
         ) : (
@@ -213,7 +212,7 @@ export function SidebarNav({ onMobileClose }: SidebarNavProps) {
           type="button"
           variant="ghost"
           size="sm"
-          className="mt-1 h-8 w-full justify-center px-2 text-xs text-muted-foreground hover:text-foreground"
+          className="mt-2 h-8 w-full justify-start gap-3.5 px-2.5 text-sm text-muted-foreground hover:text-foreground [&_svg]:size-[18px]"
           onClick={() => void refreshApp()}
           disabled={isRefreshing}
           data-testid="button-refresh-app"
@@ -225,7 +224,7 @@ export function SidebarNav({ onMobileClose }: SidebarNavProps) {
         >
           <RefreshCw
             className={cn(
-              "mr-2 h-3.5 w-3.5",
+              "h-[18px] w-[18px]",
               isRefreshing && "animate-spin",
               updateAvailable && "text-primary",
             )}
@@ -241,7 +240,7 @@ export function SidebarNav({ onMobileClose }: SidebarNavProps) {
           href="/privacy"
           onClick={onMobileClose}
           data-testid="link-nav-privacy"
-          className="mt-1 block px-2.5 text-left text-[11px] text-muted-foreground/70 underline underline-offset-2 transition hover:text-foreground"
+          className="mt-2 block px-2.5 text-left text-xs text-muted-foreground/70 underline underline-offset-2 transition hover:text-foreground"
         >
           Privacy &amp; analytics
         </Link>
