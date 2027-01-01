@@ -103,18 +103,37 @@ function KpiCard({
   accent: string;
 }) {
   return (
-    <div className="rounded-2xl border border-white/8 bg-white/[0.03] p-3 sm:p-4">
-      <div className="mb-2 flex items-start justify-between gap-2">
-        <div className="flex min-w-0 items-center gap-2">
-          <span className={cn("flex h-7 w-7 shrink-0 items-center justify-center rounded-lg", accent)}>
-            <Icon className="h-3.5 w-3.5" />
-          </span>
-          <span className="truncate text-[11px] text-muted-foreground sm:text-xs">{label}</span>
-        </div>
-        <DeltaBadge delta={delta} />
+    <div className="flex h-full flex-col rounded-2xl border border-white/8 bg-white/[0.03] p-2.5 sm:block sm:p-3.5">
+      <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-2 sm:mb-2 sm:flex-nowrap sm:justify-start sm:gap-y-0">
+        <span
+          className={cn(
+            "order-1 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg",
+            accent,
+          )}
+        >
+          <Icon className="h-3.5 w-3.5" />
+        </span>
+        <span
+          className="order-3 w-full min-w-0 truncate text-center text-[11px] text-muted-foreground sm:order-2 sm:w-auto sm:flex-1 sm:text-left sm:text-xs"
+          title={label}
+        >
+          {label}
+        </span>
+        <span className="order-2 inline-flex shrink-0 sm:order-3">
+          <DeltaBadge delta={delta} />
+        </span>
       </div>
-      <div className="text-xl font-black tabular-nums sm:text-2xl">{value}</div>
-      {sub && <div className="mt-0.5 truncate text-[11px] text-muted-foreground">{sub}</div>}
+      <div className="mt-1.5 text-center text-xl font-black tabular-nums sm:mt-0 sm:text-left sm:text-2xl">
+        {value}
+      </div>
+      {sub && (
+        <div
+          className="mt-0.5 truncate text-center text-[10px] text-muted-foreground sm:mt-1 sm:text-left sm:text-[11px]"
+          title={sub}
+        >
+          {sub}
+        </div>
+      )}
     </div>
   );
 }
@@ -195,7 +214,7 @@ function KpiGrid({
   ];
 
   return (
-    <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
+    <div className="mb-4 grid grid-cols-2 gap-2 sm:gap-3 md:grid-cols-3 xl:grid-cols-4">
       {cards.map((card) => (
         <KpiCard key={card.label} {...card} />
       ))}
@@ -216,7 +235,7 @@ function PlaysTrendChart({ data }: { data: AnalyticsOverview }) {
   const hasActivity = data.totals.qualifiedPlays > 0 || data.totals.apiRequests > 0;
 
   return (
-    <div className="glass mb-4 rounded-2xl p-4 sm:p-5">
+    <div className="glass mb-4 min-w-0 rounded-2xl p-4 sm:p-5">
       <div className="mb-2 flex items-start justify-between gap-2">
         <div>
           <h2 className="text-sm font-semibold">Daily plays &amp; API requests</h2>
@@ -304,7 +323,7 @@ function AudienceSplit({ totals }: { totals: AnalyticsTotals }) {
   const anonPct = total > 0 ? (totals.anonymousPlays / total) * 100 : 0;
 
   return (
-    <div className="glass rounded-2xl p-4 sm:p-5">
+    <div className="glass min-w-0 rounded-2xl p-4 sm:p-5">
       <h2 className="text-sm font-semibold">Signed-in vs anonymous plays</h2>
       <p className="mb-3 text-xs text-muted-foreground">
         Anonymous plays can&apos;t be deduplicated into listeners.
@@ -358,7 +377,7 @@ function AudienceSplit({ totals }: { totals: AnalyticsTotals }) {
 
 function TopTracksTable({ tracks }: { tracks: AnalyticsTopTrack[] }) {
   return (
-    <div className="glass rounded-2xl p-4 sm:p-5 lg:col-span-3">
+    <div className="glass min-w-0 rounded-2xl p-4 sm:p-5 xl:col-span-3">
       <h2 className="text-sm font-semibold">Top tracks</h2>
       <p className="mb-3 text-xs text-muted-foreground">
         Top 10 by qualified plays in this range.
@@ -369,8 +388,83 @@ function TopTracksTable({ tracks }: { tracks: AnalyticsTopTrack[] }) {
           No track plays in this range yet.
         </p>
       ) : (
-        <div className="-mx-1 overflow-x-auto">
-          <table className="w-full min-w-[520px] text-sm">
+        <>
+          <div className="space-y-2.5 sm:hidden">
+            {tracks.map((track, index) => (
+              <div
+                key={track.trackId}
+                className="group relative overflow-hidden rounded-2xl border border-white/8 bg-white/[0.03] p-3.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.05)] transition-colors duration-200 hover:border-white/15 hover:bg-white/[0.05]"
+                data-testid="analytics-top-track-mobile"
+              >
+                <span
+                  aria-hidden
+                  className="pointer-events-none absolute inset-x-4 top-0 h-px bg-gradient-to-r from-transparent via-white/15 to-transparent"
+                />
+                <div className="flex items-start gap-3">
+                  <span
+                    className={cn(
+                      "flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border text-[11px] font-bold tabular-nums",
+                      index < 3
+                        ? "border-primary/25 bg-primary/10 text-primary"
+                        : "border-white/8 bg-white/[0.03] text-muted-foreground",
+                    )}
+                  >
+                    {index + 1}
+                  </span>
+                  <div className="min-w-0 flex-1 pt-0.5">
+                    <div
+                      className="truncate text-sm font-semibold leading-snug text-foreground"
+                      title={track.title}
+                    >
+                      {track.title}
+                    </div>
+                    <div
+                      className="mt-0.5 truncate text-[11px] text-muted-foreground"
+                      title={track.artist}
+                    >
+                      {track.artist || "Unknown artist"}
+                    </div>
+                  </div>
+                  <div className="shrink-0 text-right">
+                    <div className="text-[15px] font-bold leading-none tabular-nums text-primary">
+                      {formatCompactNumber(track.plays)}
+                    </div>
+                    <div className="mt-1 text-[9px] font-medium uppercase tracking-[0.14em] text-muted-foreground/80">
+                      plays
+                    </div>
+                  </div>
+                </div>
+                <dl className="mt-3 grid grid-cols-3 gap-1.5">
+                  <div className="rounded-lg border border-white/5 bg-white/[0.025] px-1 py-2 text-center">
+                    <dt className="whitespace-nowrap text-[9px] uppercase tracking-[0.04em] text-muted-foreground/75 max-[359px]:tracking-normal">
+                      Completion
+                    </dt>
+                    <dd className="mt-1 text-xs font-semibold tabular-nums text-foreground/90">
+                      {formatPercent(track.completionRate)}
+                    </dd>
+                  </div>
+                  <div className="rounded-lg border border-white/5 bg-white/[0.025] px-1 py-2 text-center">
+                    <dt className="whitespace-nowrap text-[9px] uppercase tracking-[0.04em] text-muted-foreground/75 max-[359px]:tracking-normal">
+                      Avg listen
+                    </dt>
+                    <dd className="mt-1 text-xs font-semibold tabular-nums text-foreground/90">
+                      {formatSeconds(track.avgListenedSeconds)}
+                    </dd>
+                  </div>
+                  <div className="rounded-lg border border-white/5 bg-white/[0.025] px-1 py-2 text-center">
+                    <dt className="whitespace-nowrap text-[9px] uppercase tracking-[0.04em] text-muted-foreground/75 max-[359px]:tracking-normal">
+                      Downloads
+                    </dt>
+                    <dd className="mt-1 text-xs font-semibold tabular-nums text-foreground/90">
+                      {formatCompactNumber(track.downloads)}
+                    </dd>
+                  </div>
+                </dl>
+              </div>
+            ))}
+          </div>
+          <div className="hidden -mx-1 overflow-x-auto sm:block">
+            <table className="w-full min-w-[520px] text-sm">
             <thead>
               <tr className="text-left text-[11px] uppercase tracking-wide text-muted-foreground">
                 <th className="px-1 pb-2 font-medium">#</th>
@@ -395,7 +489,7 @@ function TopTracksTable({ tracks }: { tracks: AnalyticsTopTrack[] }) {
                       {track.artist || "Unknown artist"}
                     </div>
                   </td>
-                  <td className="px-1 py-2.5 text-right tabular-nums">
+                  <td className="px-1 py-2.5 text-right font-semibold tabular-nums text-primary">
                     {formatCompactNumber(track.plays)}
                   </td>
                   <td className="px-1 py-2.5 text-right tabular-nums">
@@ -410,8 +504,9 @@ function TopTracksTable({ tracks }: { tracks: AnalyticsTopTrack[] }) {
                 </tr>
               ))}
             </tbody>
-          </table>
-        </div>
+            </table>
+          </div>
+        </>
       )}
     </div>
   );
@@ -421,7 +516,7 @@ function TopRoutesTable({ routes }: { routes: AnalyticsTopRoute[] }) {
   const max = Math.max(...routes.map((route) => route.count), 1);
 
   return (
-    <div className="glass rounded-2xl p-4 sm:p-5">
+    <div className="glass min-w-0 rounded-2xl p-4 sm:p-5">
       <h2 className="text-sm font-semibold">Top features</h2>
       <p className="mb-3 text-xs text-muted-foreground">
         Top 10 tracked API routes in this range.
@@ -461,14 +556,14 @@ function AnalyticsSkeleton() {
   return (
     <div className={PAGE_BG}>
       <div className="mx-auto max-w-6xl px-4 py-6 pb-44 sm:pb-36 lg:py-8 lg:pb-10">
-        <div className="mb-6 flex items-center justify-between gap-3">
-          <div className="space-y-2">
-            <div className="h-8 w-40 animate-pulse rounded-lg bg-white/10" />
-            <div className="h-3 w-56 animate-pulse rounded bg-white/5" />
+        <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+          <div className="min-w-0 space-y-2">
+            <div className="h-8 w-32 animate-pulse rounded-lg bg-white/10 sm:w-40" />
+            <div className="h-3 w-44 max-w-full animate-pulse rounded bg-white/5 sm:w-56" />
           </div>
-          <div className="h-10 w-40 animate-pulse rounded-xl bg-white/10" />
+          <div className="h-10 w-28 animate-pulse rounded-xl bg-white/10 sm:w-40" />
         </div>
-        <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
+        <div className="mb-4 grid grid-cols-2 gap-2 sm:gap-3 md:grid-cols-3 xl:grid-cols-4">
           {Array.from({ length: 8 }).map((_, index) => (
             <div
               key={index}
@@ -477,9 +572,9 @@ function AnalyticsSkeleton() {
           ))}
         </div>
         <div className="mb-4 h-[340px] animate-pulse rounded-2xl border border-white/8 bg-white/[0.03]" />
-        <div className="grid gap-4 lg:grid-cols-5">
-          <div className="h-72 animate-pulse rounded-2xl border border-white/8 bg-white/[0.03] lg:col-span-3" />
-          <div className="h-72 animate-pulse rounded-2xl border border-white/8 bg-white/[0.03] lg:col-span-2" />
+        <div className="grid min-w-0 gap-4 xl:grid-cols-5">
+          <div className="h-72 animate-pulse rounded-2xl border border-white/8 bg-white/[0.03] xl:col-span-3" />
+          <div className="h-72 animate-pulse rounded-2xl border border-white/8 bg-white/[0.03] xl:col-span-2" />
         </div>
       </div>
     </div>
@@ -707,15 +802,15 @@ export default function Analytics() {
           <KpiGrid totals={data.totals} previous={data.previous} />
           <PlaysTrendChart data={data} />
 
-          <div className="grid gap-4 lg:grid-cols-5">
+          <div className="grid min-w-0 gap-4 xl:grid-cols-5">
             <TopTracksTable tracks={data.topTracks} />
-            <div className="space-y-4 lg:col-span-2">
+            <div className="min-w-0 space-y-4 xl:col-span-2">
               <AudienceSplit totals={data.totals} />
               <TopRoutesTable routes={data.topRoutes} />
             </div>
           </div>
 
-          <footer className="mt-5 rounded-2xl border border-white/8 bg-white/[0.02] p-4 text-[11px] leading-relaxed text-muted-foreground/80">
+          <footer className="mt-5 min-w-0 rounded-2xl border border-white/8 bg-white/[0.02] p-4 text-[11px] leading-relaxed text-muted-foreground/80">
             <span className="font-semibold text-muted-foreground">About these numbers:</span>{" "}
             First-party counts from the MuseWave database · UTC days · qualified listening instances
             only (not impressions) · anonymous plays cannot be deduplicated, so “Signed-in
